@@ -3,8 +3,9 @@ import { Link } from '@tanstack/react-router';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Chip, Pill, StatusStrip } from '@/components/InfraKit';
 import {
-  ARTEX_RESUMO, ARTEX_SINAIS, ARTEX_MARCADORES, ARTEX_FONTES,
-  CAMADA_ARTEX, CONFIANCA_ARTEX, type SinalArtex, type CamadaArtex,
+  ARTEX_RESUMO, ARTEX_SINAIS, ARTEX_FONTES, ARTEX_REGRAS_PRONTAS,
+  getMarcadoresArtex,
+  CAMADA_ARTEX, CONFIANCA_ARTEX, type SinalArtex, type CamadaArtex, type MarcadorArtex,
 } from '@/data/ameacaArtex';
 import { getTecnica } from '@/data/attack';
 import { ComoUsar } from '@/components/ComoUsar';
@@ -34,6 +35,23 @@ function SinalCard({ s }: { s: SinalArtex }) {
   );
 }
 
+function ListaMarcadores({ itens }: { itens: MarcadorArtex[] }) {
+  return (
+    <ul>
+      {itens.map((m) => {
+        const conf = CONFIANCA_ARTEX[m.confianca];
+        return (
+          <li key={m.valor} style={{ marginBottom: '0.4rem' }}>
+            <Pill tone="muted" label={m.tipo} /> <code>{m.valor}</code> <Pill tone={conf.tone} label={conf.label} />
+            {m.baseadoEm && <span className="iv-muted"> · fonte: <code>{m.baseadoEm}</code></span>}
+            <div className="iv-muted">{m.nota}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function ArtexCaca() {
   const [camada, setCamada] = useState<CamadaArtex | null>(null);
   const sinais = useMemo(() => (camada ? ARTEX_SINAIS.filter((s) => s.camada === camada) : ARTEX_SINAIS), [camada]);
@@ -41,7 +59,7 @@ export function ArtexCaca() {
   return (
     <div>
       <PageHeader title="Caça ao ARTEX (agêntico)"
-        subtitle="Como detectar e caçar o uso do framework ofensivo agêntico ARTEX contra um alvo, mapeado à Matriz ATT&CK. Material defensivo — o framework não é embutido." />
+        subtitle="Como detectar e caçar o uso do framework ofensivo agêntico ARTEX contra um alvo, mapeado à Matriz ATT&CK. Material defensivo, agora com indicadores aterrados no código-fonte — o framework não é embutido." />
 
       <StatusStrip tone="crit" icon="pi-compass">
         <strong>Cace por comportamento, não por IOC.</strong> Operadores trocam IP e User-Agent. Os marcadores no fim
@@ -68,15 +86,31 @@ export function ArtexCaca() {
       </ul>
 
       <div className="iv-card iv-mt">
-        <h2 className="iv-section-label">Marcadores (indícios — confirmar)</h2>
-        <StatusStrip tone="warn" icon="pi-exclamation-triangle">
-          Fontes divergem sobre vários destes. Trate como ponto de partida para caça, não como prova.
+        <h2 className="iv-section-label">Marcadores aterrados no código-fonte</h2>
+        <StatusStrip tone="ok" icon="pi-verified">
+          Confirmados por leitura do código da edição global do ARTEX (artex-global, AGPL-3.0, lido em 28/11/2026). Cada
+          item cita o arquivo-fonte. Ainda assim: indicador estático se troca — ausência não é segurança; priorize os
+          sinais de comportamento acima.
         </StatusStrip>
-        <ul>
-          {ARTEX_MARCADORES.map((m) => (
-            <li key={m.valor} style={{ marginBottom: '0.3rem' }}>
-              <Pill tone="muted" label={m.tipo} /> <code>{m.valor}</code>
-              <div className="iv-muted">{m.nota}</div>
+        <h3 style={{ marginBottom: '0.2rem' }}>Visão do alvo <span className="iv-muted">— no tráfego que chega até você</span></h3>
+        <ListaMarcadores itens={getMarcadoresArtex('alvo')} />
+        <h3 style={{ marginBottom: '0.2rem', marginTop: '0.6rem' }}>Visão forense <span className="iv-muted">— num host onde o ARTEX rodou</span></h3>
+        <ListaMarcadores itens={getMarcadoresArtex('forense')} />
+      </div>
+
+      <div className="iv-card iv-mt">
+        <h2 className="iv-section-label">Regras prontas (implantáveis)</h2>
+        <p className="iv-muted" style={{ marginTop: 0 }}>
+          O próprio repositório do ARTEX publica, em <code>detections/</code>, regras conversíveis para o seu SIEM/EDR.
+          Resumo abaixo; os arquivos ficam no repo (AGPL). No homelab, dá para carregar no Wazuh como fizemos nas fases.
+        </p>
+        <ul style={{ listStyle: 'none', padding: 0 }}>
+          {ARTEX_REGRAS_PRONTAS.map((r) => (
+            <li key={r.id} className="iv-card" style={{ marginBottom: '0.4rem' }}>
+              <div className="iv-row iv-wrap" style={{ alignItems: 'center', gap: '0.5rem' }}>
+                <Pill tone="info" label={r.formato} /> <strong>{r.titulo}</strong>
+              </div>
+              <p className="iv-muted" style={{ marginTop: '0.3rem', marginBottom: 0 }}>{r.logica}</p>
             </li>
           ))}
         </ul>

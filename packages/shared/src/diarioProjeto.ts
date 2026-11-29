@@ -26,6 +26,20 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-11-28-artex-codigo-fonte',
+    data: '2026-11-28',
+    titulo: 'Caca ao ARTEX aterrada no codigo-fonte do framework',
+    descricao:
+      'Ate aqui a tela de deteccao do ARTEX era montada de fontes secundarias, com incerteza ("uma fonte diz que o ' +
+      'UA nao esta no codigo"). Com uma copia da edicao global do framework em maos, li o codigo e confirmei os ' +
+      'indicadores direto na fonte: UA de enriquecimento, UA do auto-update, portas do servidor e do proxy MITM, a ' +
+      'CA do mitmproxy, a injecao de proxy+CA no subprocesso, a moldura de auditoria do guard e o schema do Postgres. ' +
+      'Separei os marcadores em visao do alvo e visao forense e citei o arquivo de cada um. ' +
+      'Licao: ler o adversario na fonte troca "a comunidade diz" por "o codigo emite" — e muda a confianca da cacada.',
+    categoria: 'seguranca',
+    tags: ['blue-team', 'artex', 'deteccao', 'threat-intel'],
+  },
+  {
     id: 'proj-2026-11-27-menu-appsec',
     data: '2026-11-27',
     titulo: 'Menu organizado pelo papel: Red Team de aplicacao, Blue Team e laboratorio',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARTEX_SINAIS, ARTEX_MARCADORES, getSinalArtex } from './ameacaArtex';
+import { ARTEX_SINAIS, ARTEX_MARCADORES, ARTEX_REGRAS_PRONTAS, getSinalArtex, getMarcadoresArtex } from './ameacaArtex';
 import { getTecnica } from './attack';
 
 describe('dataset ARTEX (detecção e caça)', () => {
@@ -19,6 +19,26 @@ describe('dataset ARTEX (detecção e caça)', () => {
         expect(getTecnica(id), `${s.id} → ${id}`).toBeDefined();
       }
     }
+    for (const r of ARTEX_REGRAS_PRONTAS) {
+      for (const id of r.mitreIds) {
+        expect(getTecnica(id), `${r.id} → ${id}`).toBeDefined();
+      }
+    }
+  });
+
+  it('todo marcador tem visão, confiança e nota; os aterrados citam a fonte', () => {
+    for (const m of ARTEX_MARCADORES) {
+      expect(['alvo', 'forense']).toContain(m.visao);
+      expect(m.nota.length).toBeGreaterThan(10);
+    }
+    expect(getMarcadoresArtex('alvo').length).toBeGreaterThan(0);
+    expect(getMarcadoresArtex('forense').length).toBeGreaterThan(0);
+    expect(ARTEX_MARCADORES.some((m) => m.baseadoEm)).toBe(true);
+  });
+
+  it('ids de regra pronta são únicos', () => {
+    const ids = ARTEX_REGRAS_PRONTAS.map((r) => r.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('todo sinal tem dica de caça', () => {
