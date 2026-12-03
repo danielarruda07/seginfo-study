@@ -26,6 +26,23 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-03-pentest-nuvem-aws',
+    data: '2026-12-03',
+    titulo: 'Pentest de nuvem (AWS) — importar e navegar achados do Prowler',
+    descricao:
+      'Nova tela que traz o resultado do pentest de nuvem para dentro do app: importa o relatorio do ' +
+      'Prowler (CSV com ; ou JSON no schema OCSF) gerado numa caixa de auditoria SOMENTE-LEITURA e lista ' +
+      'os achados por severidade e servico, com filtros, busca, KPIs, top de falhas por servico e export ' +
+      'do laudo filtrado em Markdown/JSON. Decisao de privacidade: o arquivo e lido 100% no navegador — ' +
+      'nada sobe pro servidor e recarregar limpa tudo — porque os achados sao dados confidenciais do ' +
+      'cliente e o repositorio e publico. O parsing e tolerante (acha as colunas do CSV pelo cabecalho; ' +
+      'extrai os campos aninhados do OCSF com fallback) e mora em funcoes puras testadas. Licao: para ' +
+      'integrar uma ferramenta externa ao app sem vazar dado, separe o MOTOR (roda fora, no lab isolado) ' +
+      'da VISUALIZACAO (roda no navegador, efemera) — o app nunca toca no ambiente nem guarda o achado.',
+    categoria: 'funcionalidade',
+    tags: ['pentest', 'aws', 'nuvem', 'prowler', 'cspm', 'devsecops'],
+  },
+  {
     id: 'proj-2026-12-03-descoberta-conteudo',
     data: '2026-12-03',
     titulo: 'Descoberta de conteudo (lote 3) — fuzzing de caminhos com escopo travado',

@@ -46,6 +46,7 @@ const SECOES_FIXAS: NavSection[] = [
       { to: '/prompts', label: 'Prompts de pentest', icon: 'pi-comments' },
       { to: '/exposicao', label: 'Minha exposição', icon: 'pi-globe' },
       { to: '/artex', label: 'Caça ao ARTEX', icon: 'pi-compass' },
+      { to: '/pentest-aws', label: 'Pentest de nuvem (AWS)', icon: 'pi-cloud' },
       { to: '/metodologia', label: 'Metodologia de Pentest', icon: 'pi-sitemap' },
       { to: '/ferramentas', label: 'Arsenal de Ferramentas', icon: 'pi-wrench' },
     ],
