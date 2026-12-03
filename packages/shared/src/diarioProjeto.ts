@@ -26,6 +26,26 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-03-testes-webhook',
+    data: '2026-12-03',
+    titulo: 'Testes de webhook nos dois sentidos: analisar a saida, atacar a entrada',
+    descricao:
+      'Webhook e uma porta que muita gente esquece de trancar, dos dois lados. A tela nova testa os dois. ' +
+      'Na SAIDA (o que a app dispara), um analisador local le a URL de destino, os cabecalhos e o corpo e ' +
+      'aponta os erros classicos: segredo na query string (vaza em log de proxy), destino apontando para ' +
+      'IP interno ou para o 169.254.169.254 da nuvem (SSRF se o destino for configuravel), HTTP sem TLS, ' +
+      'falta de assinatura HMAC e dado sensivel viajando no corpo. Nada disso faz requisicao — e so leitura ' +
+      'do que voce colou. Na ENTRADA (o que a app recebe), os testes sao ativos: mandam o evento sem ' +
+      'assinatura, com assinatura errada e repetido (replay); se o receptor engole, a verificacao nao esta ' +
+      'la. Como entrega eventos de verdade, a entrada fica atras da mesma trava dupla dos testes de escrita. ' +
+      'Licao: quem so olha a entrada esquece que a saida vaza segredo; quem so olha a saida esquece que a ' +
+      'entrada aceita evento forjado. Fecha o aprofundamento de testes de API. Ferramenta generica, sem ' +
+      'nenhum dado de cliente no repositorio.',
+    categoria: 'funcionalidade',
+    tags: ['webhook', 'ssrf', 'hmac', 'replay', 'api', 'pentest'],
+    projetoId: null,
+  },
+  {
     id: 'proj-2026-12-03-testes-api-fundo-b',
     data: '2026-12-03',
     titulo: 'Testes de API que escrevem: BFLA e mass assignment com trava dupla',

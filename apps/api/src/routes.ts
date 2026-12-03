@@ -22,6 +22,7 @@ import { registerScanRoutes } from './scanEndpoint.js';
 import { registerConsoleRoutes } from './consoleRequisicao.js';
 import { registerApiTestsRoutes } from './apiTests.js';
 import { registerApiTestsEscritaRoutes } from './apiTestsEscrita.js';
+import { registerWebhookTestsRoutes } from './webhookTests.js';
 import { registerDescobertaConteudoRoutes } from './descobertaConteudo.js';
 import { registerCodescanUserRoutes } from './codescan.js';
 import { exigirSessaoCofre, registerCofre2faRoutes, registrarEvento } from './cofre2fa.js';
@@ -325,6 +326,8 @@ export async function registerStateRoutes(app: FastifyInstance) {
   registerApiTestsRoutes(app);
   // Testes de API que ESCREVEM (BFLA/mass assignment, trava dupla permitirEscrita, QA autorizado)
   registerApiTestsEscritaRoutes(app);
+  // Testes de webhook (saida: analise pura; entrada: assinatura/replay com trava dupla)
+  registerWebhookTestsRoutes(app);
   // Descoberta de conteúdo (fuzzing de caminhos, escopo travado na origem, alvo autorizado)
   registerDescobertaConteudoRoutes(app);
   registerCodescanUserRoutes(app);

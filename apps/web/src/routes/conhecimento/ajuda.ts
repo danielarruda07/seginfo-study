@@ -93,6 +93,22 @@ export const FERRAMENTAS: Ferramenta[] = [
     ],
   },
   {
+    id: 'webhooks', nome: 'Testes de webhook', frente: 'endpoint', to: '/webhooks', ia: 'nenhuma', exporta: false,
+    resumo: 'Testa webhooks nos dois sentidos: analisa um webhook de SAÍDA (segredo na URL, destino interno/SSRF, HTTP sem TLS, falta de assinatura HMAC, dado sensível no corpo) e testa um endpoint de ENTRADA (aceita sem assinatura? com assinatura errada? replay do mesmo evento?).',
+    passos: [
+      'Abra Pentest de aplicação → Testes de webhook.',
+      'Saída (a app dispara): cole a URL de destino, os cabeçalhos (Nome: valor por linha) e o corpo; clique em Analisar saída. É só análise local — nada é enviado.',
+      'Entrada (a app recebe): marque "permitir" (envia eventos reais ao receptor) só em QA/homologação; informe a URL do receptor e o corpo do evento.',
+      'Para testar replay, informe o cabeçalho de assinatura com um valor VÁLIDO (assinatura real de um evento); a ferramenta reenvia o mesmo evento.',
+    ],
+    resultado: 'Achados por severidade com mitigação: na saída (segredo/SSRF/TLS/assinatura/dado sensível); na entrada (aceitou sem assinatura, com assinatura errada, sem proteção de replay).',
+    limites: [
+      'A análise de SAÍDA é 100% local (não faz requisição). Os testes de ENTRADA são ATIVOS: entregam eventos reais e podem disparar processamento — trava dupla (opt-in + permitirEscrita).',
+      'A ferramenta não calcula a assinatura HMAC por você (não tem o segredo): o teste de replay precisa de uma assinatura válida fornecida.',
+      'Use só em alvos autorizados; a entrada alcança a rede interna do homelab (roda no servidor).',
+    ],
+  },
+  {
     id: 'scanner', nome: 'Scanner de endpoints', frente: 'endpoint', to: '/scanner', ia: 'nenhuma', exporta: true,
     resumo: 'Testa uma URL de site ou API a partir do servidor do homelab: TLS, cabeçalhos de segurança, cookies, CORS, métodos HTTP, tecnologia, arquivos expostos (/.git, /.env, /actuator, swagger), OpenAPI e erro verboso.',
     passos: [
@@ -375,6 +391,7 @@ export const COMANDOS: Record<string, Comando[]> = {
 export const COMO_USAR_POR_ROTA: Record<string, string[]> = {
   '/console': ['console'],
   '/testes-api': ['testes-api'],
+  '/webhooks': ['webhooks'],
   '/descoberta-conteudo': ['descoberta-conteudo'],
   '/scanner': ['scanner', 'ativos', 'jwt', 'gate'],
   '/revisao-codigo': ['revisao', 'local', 'prompts', 'reposcan'],

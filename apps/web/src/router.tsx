@@ -36,6 +36,7 @@ const Scanner = lazy(async () => ({ default: (await import('@/routes/Scanner')).
 const PentestAws = lazy(async () => ({ default: (await import('@/routes/PentestAws')).PentestAws }));
 const Console = lazy(async () => ({ default: (await import('@/routes/Console')).Console }));
 const TestesApi = lazy(async () => ({ default: (await import('@/routes/TestesApi')).TestesApi }));
+const Webhooks = lazy(async () => ({ default: (await import('@/routes/Webhooks')).Webhooks }));
 const DescobertaConteudo = lazy(async () => ({ default: (await import('@/routes/DescobertaConteudo')).DescobertaConteudo }));
 const Portfolio = lazy(async () => ({ default: (await import('@/routes/Portfolio')).Portfolio }));
 const Documentacao = lazy(async () => ({ default: (await import('@/routes/Documentacao')).Documentacao }));
@@ -89,6 +90,7 @@ const scannerRoute = createRoute({ getParentRoute: () => rootRoute, path: '/scan
 const pentestAwsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pentest-aws', component: PentestAws });
 const consoleRoute = createRoute({ getParentRoute: () => rootRoute, path: '/console', component: Console });
 const testesApiRoute = createRoute({ getParentRoute: () => rootRoute, path: '/testes-api', component: TestesApi });
+const webhooksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/webhooks', component: Webhooks });
 const descobertaConteudoRoute = createRoute({ getParentRoute: () => rootRoute, path: '/descoberta-conteudo', component: DescobertaConteudo });
 const portfolioRoute = createRoute({ getParentRoute: () => rootRoute, path: '/portfolio', component: Portfolio });
 const documentacaoRoute = createRoute({ getParentRoute: () => rootRoute, path: '/documentacao', component: Documentacao });
@@ -147,6 +149,7 @@ const routeTree = rootRoute.addChildren([
   pentestAwsRoute,
   consoleRoute,
   testesApiRoute,
+  webhooksRoute,
   descobertaConteudoRoute,
   revisaoCodigoRoute,
   artexRoute,
