@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { InputText } from 'primereact/inputtext';
+import { InputTextarea } from 'primereact/inputtextarea';
+import { InputNumber } from 'primereact/inputnumber';
 import { Button } from 'primereact/button';
 import { Checkbox } from 'primereact/checkbox';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -18,23 +20,31 @@ export function TestesApi() {
   const [url, setUrl] = useState('');
   const [authNome, setAuthNome] = useState('Authorization');
   const [authValor, setAuthValor] = useState('');
+  const [authBNome, setAuthBNome] = useState('Authorization');
+  const [authBValor, setAuthBValor] = useState('');
   const [graphql, setGraphql] = useState(true);
   const [idor, setIdor] = useState(true);
   const [ratelimit, setRatelimit] = useState(true);
+  const [rajada, setRajada] = useState<number>(10);
+  const [jwt, setJwt] = useState(false);
+  const [jwtToken, setJwtToken] = useState('');
 
   const [res, setRes] = useState<ResultadoApiTests | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [rodando, setRodando] = useState(false);
 
   async function rodar() {
-    if (!url.trim()) { setErro('Informe uma URL http/https.'); return; }
-    if (!graphql && !idor && !ratelimit) { setErro('Escolha ao menos um teste.'); return; }
+    if (!jwt && !url.trim()) { setErro('Informe uma URL http/https (ou marque só a análise de JWT).'); return; }
+    if (!graphql && !idor && !ratelimit && !jwt) { setErro('Escolha ao menos um teste.'); return; }
+    if ((graphql || idor || ratelimit) && !url.trim()) { setErro('Os testes de GraphQL/IDOR/rate-limit precisam de uma URL.'); return; }
     setErro(null); setRodando(true); setRes(null);
     try {
       const r = await rodarTestesApi({
-        url,
+        url: url.trim() || 'https://exemplo.invalid/jwt', // JWT é local; a URL só importa para os testes de rede
         auth: authValor.trim() ? { nome: authNome.trim() || 'Authorization', valor: authValor.trim() } : undefined,
-        graphql, idor, ratelimit,
+        authB: authBValor.trim() ? { nome: authBNome.trim() || 'Authorization', valor: authBValor.trim() } : undefined,
+        graphql: graphql && !!url.trim(), idor: idor && !!url.trim(), ratelimit: ratelimit && !!url.trim(),
+        jwt, jwtToken: jwtToken.trim() || undefined, rajada,
       });
       setRes(r);
     } catch (e) {
@@ -47,10 +57,10 @@ export function TestesApi() {
   return (
     <div>
       <PageHeader title="Testes de API"
-        subtitle="Checagens de API que precisam de credencial e que o Scanner não faz: introspecção de GraphQL, sinal de IDOR/BOLA (troca de id) e rate limiting. Só leitura, a partir do servidor." />
+        subtitle="Checagens de API que precisam de credencial e que o Scanner não faz: introspecção de GraphQL, IDOR/BOLA (troca de id e dois tokens A vs B), análise de JWT e rate limiting medido. Só leitura, a partir do servidor." />
 
       <StatusStrip tone="warn" icon="pi-exclamation-triangle">
-        Testes ativos (disparam requisições reais ao alvo, só leitura): o IDOR troca o id da URL por um vizinho. Use apenas contra alvos que você tem autorização para testar. Os achados são "a confirmar" — reproduza à mão.
+        Testes ativos disparam requisições reais ao alvo (só leitura/GET): o IDOR troca o id e o BOLA tenta ler o objeto de A com o token de B. A análise de JWT é 100% local (não envia nada). Use apenas contra alvos que você tem autorização para testar. Os achados são "a confirmar" — reproduza à mão.
       </StatusStrip>
 
       <section className="iv-card iv-mt">
@@ -60,27 +70,50 @@ export function TestesApi() {
           <Button label="Rodar testes" icon="pi pi-play" loading={rodando} onClick={() => void rodar()} />
         </div>
 
-        <label className="iv-section-label iv-mt" style={{ display: 'block' }}>Autenticação (opcional — para testar atrás do login)</label>
+        <label className="iv-section-label iv-mt" style={{ display: 'block' }}>Usuário A — autenticação (opcional, para testar atrás do login)</label>
         <div className="iv-row iv-wrap" style={{ gap: '0.4rem' }}>
-          <InputText value={authNome} onChange={(e) => setAuthNome(e.target.value)} placeholder="Cabeçalho (ex.: Authorization, Cookie, X-API-Key)" style={{ flex: 1, minWidth: 180 }} aria-label="Nome do cabeçalho de auth" />
-          <InputText value={authValor} onChange={(e) => setAuthValor(e.target.value)} placeholder="Valor (ex.: Bearer eyJ…)" style={{ flex: 2, minWidth: 220 }} aria-label="Valor do cabeçalho de auth" />
+          <InputText value={authNome} onChange={(e) => setAuthNome(e.target.value)} placeholder="Cabeçalho (ex.: Authorization, Cookie, X-API-Key)" style={{ flex: 1, minWidth: 180 }} aria-label="Nome do cabeçalho de auth A" />
+          <InputText value={authValor} onChange={(e) => setAuthValor(e.target.value)} placeholder="Valor (ex.: Bearer eyJ…)" style={{ flex: 2, minWidth: 220 }} aria-label="Valor do cabeçalho de auth A" />
+        </div>
+
+        <label className="iv-section-label iv-mt" style={{ display: 'block' }}>Usuário B — segundo token (opcional, para BOLA A vs B)</label>
+        <div className="iv-row iv-wrap" style={{ gap: '0.4rem' }}>
+          <InputText value={authBNome} onChange={(e) => setAuthBNome(e.target.value)} placeholder="Cabeçalho do usuário B" style={{ flex: 1, minWidth: 180 }} aria-label="Nome do cabeçalho de auth B" />
+          <InputText value={authBValor} onChange={(e) => setAuthBValor(e.target.value)} placeholder="Token de OUTRO usuário — tenta ler o objeto de A" style={{ flex: 2, minWidth: 220 }} aria-label="Valor do cabeçalho de auth B" />
         </div>
 
         <label className="iv-section-label iv-mt" style={{ display: 'block' }}>Testes</label>
-        <div className="iv-row iv-wrap" style={{ gap: '1rem' }}>
+        <div className="iv-row iv-wrap" style={{ gap: '1rem', alignItems: 'center' }}>
           <label className="iv-row" style={{ gap: '0.4rem', alignItems: 'center' }}>
             <Checkbox checked={graphql} onChange={(e) => setGraphql(!!e.checked)} inputId="t-gql" />
             <span>Introspecção GraphQL</span>
           </label>
           <label className="iv-row" style={{ gap: '0.4rem', alignItems: 'center' }}>
             <Checkbox checked={idor} onChange={(e) => setIdor(!!e.checked)} inputId="t-idor" />
-            <span>IDOR/BOLA (troca de id)</span>
+            <span>IDOR/BOLA (troca de id + 2 tokens)</span>
           </label>
           <label className="iv-row" style={{ gap: '0.4rem', alignItems: 'center' }}>
             <Checkbox checked={ratelimit} onChange={(e) => setRatelimit(!!e.checked)} inputId="t-rl" />
-            <span>Rate limiting (rajada de 10)</span>
+            <span>Rate limiting</span>
+          </label>
+          <span className="iv-row" style={{ gap: '0.3rem', alignItems: 'center' }}>
+            <span className="in-muted-p">rajada</span>
+            <InputNumber value={rajada} onValueChange={(e) => setRajada(e.value ?? 10)} min={1} max={30} showButtons
+              inputStyle={{ width: 64 }} disabled={!ratelimit} aria-label="Tamanho da rajada" />
+          </span>
+          <label className="iv-row" style={{ gap: '0.4rem', alignItems: 'center' }}>
+            <Checkbox checked={jwt} onChange={(e) => setJwt(!!e.checked)} inputId="t-jwt" />
+            <span>Analisar JWT (local)</span>
           </label>
         </div>
+
+        {jwt && (
+          <>
+            <label className="iv-section-label iv-mt" style={{ display: 'block' }}>JWT a analisar (fica no servidor só durante a análise; nada é enviado ao alvo)</label>
+            <InputTextarea value={jwtToken} onChange={(e) => setJwtToken(e.target.value)} rows={2}
+              placeholder="Cole o token eyJhbGciOi… (ou deixe vazio para usar o token do usuário A)" style={{ width: '100%', fontFamily: 'monospace' }} aria-label="JWT a analisar" />
+          </>
+        )}
       </section>
 
       {erro && <StatusStrip tone="crit" icon="pi-exclamation-triangle">{erro}</StatusStrip>}
@@ -110,6 +143,22 @@ export function TestesApi() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {res.jwt?.decodificou && (
+            <>
+              <label className="iv-section-label iv-mt" style={{ display: 'block' }}>JWT decodificado {res.jwt.expiraEm && <span className="in-muted-p">· expira em {res.jwt.expiraEm}</span>}</label>
+              <div className="iv-row iv-wrap" style={{ gap: '0.6rem', alignItems: 'stretch' }}>
+                <div className="iv-card" style={{ padding: '0.6rem', flex: 1, minWidth: 240 }}>
+                  <strong>header</strong>
+                  <pre style={{ margin: '0.3rem 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '0.85em' }}>{JSON.stringify(res.jwt.header, null, 2)}</pre>
+                </div>
+                <div className="iv-card" style={{ padding: '0.6rem', flex: 2, minWidth: 240 }}>
+                  <strong>payload</strong>
+                  <pre style={{ margin: '0.3rem 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '0.85em' }}>{JSON.stringify(res.jwt.payload, null, 2)}</pre>
+                </div>
+              </div>
+            </>
           )}
         </section>
       )}

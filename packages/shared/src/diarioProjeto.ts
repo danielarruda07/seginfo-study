@@ -26,6 +26,27 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-03-testes-api-fundo-a',
+    data: '2026-12-03',
+    titulo: 'Testes de API mais fundos: BOLA com 2 tokens, analise de JWT e rate limit medido',
+    descricao:
+      'A ferramenta de Testes de API ganhou profundidade de pentest de verdade. Tres adicoes: (1) BOLA ' +
+      'com DOIS tokens — em vez de so trocar o id da URL, agora da pra colar o token do usuario A e o do ' +
+      'usuario B; a ferramenta repete a MESMA URL (objeto de A) com o token de B e, se B recebe 2xx de ' +
+      'tamanho parecido, acusa acesso cruzado. E a diferenca entre "talvez" e "provado". (2) Analise de ' +
+      'JWT 100% local: decodifica header e payload sem mandar nada pra lugar nenhum e aponta os erros ' +
+      'classicos — alg:none, HMAC (risco de confusao de algoritmo), assinatura vazia, falta de exp, token ' +
+      'de vida longa e claims de autorizacao embutidos (role/isAdmin). Mostra o token decodificado, mas ' +
+      'nunca ecoa o VALOR de um claim num achado. (3) Rate limit medido: rajada configuravel que conta ' +
+      'quantas passaram e em que ponto apareceu o 429 — e registra como evidencia positiva quando HA ' +
+      'limite. Licao: um bom teste de autorizacao precisa de duas identidades; com uma so, voce ve o ' +
+      'portao, nao quem ele deixa passar. Tudo somente leitura, achados "a confirmar", funcoes puras ' +
+      'testadas. A ferramenta e generica — o alvo e os achados do cliente nunca entram no repositorio.',
+    categoria: 'funcionalidade',
+    tags: ['api', 'bola', 'idor', 'jwt', 'rate-limit', 'pentest', 'autorizacao'],
+    projetoId: null,
+  },
+  {
     id: 'proj-2026-12-03-pentest-nuvem-aws',
     data: '2026-12-03',
     titulo: 'Pentest de nuvem (AWS) — importar e navegar achados do Prowler',

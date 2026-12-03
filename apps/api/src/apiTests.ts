@@ -8,16 +8,26 @@ import type { Achado } from './scanEndpoint.js';
 /**
  * Testes de API autenticados — checagens específicas de API que precisam de credencial e que o
  * Scanner (não destrutivo, sem login) não cobre: introspecção de GraphQL, sinal de IDOR/BOLA
- * (troca de id) e rate limiting. Roda a partir do servidor (atrás do Cloudflare Access), só contra
- * alvos que o operador tem autorização para testar.
+ * (troca de id), BOLA com dois tokens (A vs B), análise de JWT e rate limiting. Roda a partir do
+ * servidor (atrás do Cloudflare Access), só contra alvos que o operador tem autorização para testar.
  *
- * Tudo é somente leitura: GET para o IDOR/rate-limit e uma query de introspecção (não muta dados)
- * para o GraphQL. Os achados saem como "a confirmar": são sinais para reproduzir à mão, não prova.
+ * Tudo é somente leitura: GET para IDOR/BOLA/rate-limit, uma query de introspecção (não muta dados)
+ * para o GraphQL e a análise de JWT é 100% local (decodifica, não envia nada). Os achados saem como
+ * "a confirmar": são sinais para reproduzir à mão, não prova.
  */
 
 const UA = 'seginfo-apitest/1.0';
 const TIMEOUT = 10_000;
-const RAJADA = 10; // requisições do teste de rate limit
+const RAJADA_PADRAO = 10; // requisições do teste de rate limit
+const RAJADA_MAX = 30;
+
+export interface JwtAnalise {
+  decodificou: boolean;
+  header: Record<string, unknown> | null;
+  payload: Record<string, unknown> | null;
+  expiraEm: string | null; // ISO, quando há exp
+  achados: Achado[];
+}
 
 export interface ResultadoApiTests {
   url: string;
@@ -26,6 +36,7 @@ export interface ResultadoApiTests {
   autenticado: boolean;
   achados: Achado[];
   executados: string[];
+  jwt?: JwtAnalise;
 }
 
 // ---------- funções puras (testáveis) ----------
@@ -106,15 +117,121 @@ export function avaliarIdor(
   return out;
 }
 
+/**
+ * Veredito de BOLA usando dois tokens: a URL aponta para um objeto do usuário A; comparamos a
+ * resposta do token A (dono) com a do token B (outro usuário) para a MESMA URL. Pura.
+ */
+export function avaliarBolaDoisTokens(
+  comA: { status: number; tamanho: number } | null,
+  comB: { status: number; tamanho: number } | null,
+): Achado[] {
+  if (!comA || !comB) return [];
+  if (!ehSucesso(comA.status)) return []; // sem A respondendo, não há base de comparação
+  if (ehSucesso(comB.status) && comB.tamanho > 0) {
+    const parecido = comA.tamanho > 0 && Math.min(comA.tamanho, comB.tamanho) / Math.max(comA.tamanho, comB.tamanho) > 0.8;
+    if (parecido) {
+      return [{
+        id: 'bola-dois-tokens', severidade: 'alta', titulo: 'BOLA: usuário B leu o objeto do usuário A',
+        detalhe: `Com o token B, a MESMA URL (objeto do usuário A) respondeu ${comB.status} com conteúdo de tamanho praticamente igual ao de A. Forte indício de acesso a recurso de outro usuário.`,
+        recomendacao: 'Autorização por objeto no servidor: conferir se o dono do recurso é o usuário autenticado, não só se há sessão válida.',
+      }];
+    }
+    return [{
+      id: 'bola-dois-tokens-parcial', severidade: 'media', titulo: 'Possível BOLA (2 tokens): B também recebeu 2xx',
+      detalhe: `Com o token B a URL de A respondeu ${comB.status} (tamanho diferente do de A). A confirmar à mão: compare se o conteúdo pertence ao usuário A.`,
+      recomendacao: 'Verificar a autorização por objeto no servidor.',
+    }];
+  }
+  return [{
+    id: 'bola-protegido', severidade: 'info', titulo: 'Objeto protegido entre usuários',
+    detalhe: `Com o token B, a URL do usuário A respondeu ${comB.status} — aparenta negar acesso cruzado (bom sinal).`,
+  }];
+}
+
+/** Decodifica um segmento base64url de JWT em objeto, ou null. Pura. */
+function b64urlParaObjeto(seg: string): Record<string, unknown> | null {
+  try {
+    const o = JSON.parse(Buffer.from(seg, 'base64url').toString('utf8')) as unknown;
+    return o && typeof o === 'object' ? (o as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Analisa um JWT (sem verificar assinatura — não temos o segredo): decodifica header/payload e
+ * sinaliza alg:none, HMAC (risco de confusão), assinatura vazia, falta de exp, vida longa e claims
+ * de autorização embutidos. 100% local, não envia nada. Pura. Nunca ecoa valores de claims.
+ */
+export function analisarJwt(tokenBruto: string): JwtAnalise {
+  const token = tokenBruto.trim().replace(/^Bearer\s+/i, '');
+  const out: JwtAnalise = { decodificou: false, header: null, payload: null, expiraEm: null, achados: [] };
+  const partes = token.split('.');
+  if (partes.length !== 3) {
+    out.achados.push({ id: 'jwt-formato', severidade: 'info', titulo: 'Não parece um JWT', detalhe: 'O token não tem as 3 partes (header.payload.assinatura) de um JWT.' });
+    return out;
+  }
+  out.header = b64urlParaObjeto(partes[0]);
+  out.payload = b64urlParaObjeto(partes[1]);
+  out.decodificou = !!(out.header && out.payload);
+  if (!out.decodificou) {
+    out.achados.push({ id: 'jwt-decode', severidade: 'info', titulo: 'JWT não decodificou', detalhe: 'As partes header/payload não são base64url/JSON válidos.' });
+    return out;
+  }
+  const alg = String(out.header!.alg ?? '').toLowerCase();
+  if (alg === 'none') {
+    out.achados.push({ id: 'jwt-alg-none', severidade: 'alta', titulo: 'JWT com alg "none"', detalhe: 'O header declara alg:none (sem assinatura). Se o servidor aceitar, dá para forjar qualquer token.', recomendacao: 'Rejeitar alg:none e fixar o algoritmo esperado na verificação.' });
+  } else if (alg.startsWith('hs')) {
+    out.achados.push({ id: 'jwt-hs', severidade: 'baixa', titulo: `JWT HMAC (${String(out.header!.alg)})`, detalhe: 'Algoritmo simétrico (HS*). A confirmar: teste segredo fraco e confusão de algoritmo (RS→HS usando a chave pública como segredo HMAC).', recomendacao: 'Segredo forte e aleatório; fixar o algoritmo na verificação.' });
+  }
+  if (partes[2] === '') {
+    out.achados.push({ id: 'jwt-sem-assinatura', severidade: 'alta', titulo: 'JWT com assinatura vazia', detalhe: 'A terceira parte (assinatura) está vazia.', recomendacao: 'Exigir assinatura válida no servidor.' });
+  }
+  const exp = typeof out.payload!.exp === 'number' ? (out.payload!.exp as number) : null;
+  const iat = typeof out.payload!.iat === 'number' ? (out.payload!.iat as number) : null;
+  if (exp === null) {
+    out.achados.push({ id: 'jwt-sem-exp', severidade: 'media', titulo: 'JWT sem expiração (exp)', detalhe: 'O token não declara exp: pode valer indefinidamente se não houver revogação do lado do servidor.', recomendacao: 'Definir exp curto, com refresh/revogação.' });
+  } else {
+    out.expiraEm = new Date(exp * 1000).toISOString();
+    const agora = Math.floor(Date.now() / 1000);
+    if (exp < agora) {
+      out.achados.push({ id: 'jwt-expirado', severidade: 'info', titulo: 'JWT expirado', detalhe: `O token expirou em ${out.expiraEm}.` });
+    }
+    if (iat !== null && exp - iat > 86_400) {
+      out.achados.push({ id: 'jwt-vida-longa', severidade: 'baixa', titulo: 'JWT de vida longa', detalhe: `Validade de ~${Math.round((exp - iat) / 3600)}h. Tokens longos ampliam a janela de abuso se vazarem.`, recomendacao: 'Reduzir a validade e usar refresh tokens.' });
+    }
+  }
+  for (const c of ['role', 'roles', 'isadmin', 'admin', 'scope', 'scopes', 'authorities', 'permissions']) {
+    const chave = Object.keys(out.payload!).find((k) => k.toLowerCase() === c);
+    if (chave) {
+      out.achados.push({ id: `jwt-claim-autz`, severidade: 'info', titulo: `Autorização embutida no token (claim "${chave}")`, detalhe: `O payload traz "${chave}". Se a autorização confiar só neste claim e o algoritmo for fraco, dá para escalar privilégio forjando o token.`, recomendacao: 'Validar autorização no servidor, não confiar apenas no claim do JWT.' });
+      break;
+    }
+  }
+  return out;
+}
+
 /** Veredito de rate limiting a partir dos status e cabeçalhos de uma rajada. Pura. */
 export function avaliarRateLimit(statuses: number[], temCabecalhoLimite: boolean): Achado[] {
+  const total = statuses.length;
   const bloqueadas = statuses.filter((s) => s === 429).length;
-  if (bloqueadas > 0 || temCabecalhoLimite) return []; // há rate limit (ou sinal dele)
   const ok = statuses.filter(ehSucesso).length;
-  if (ok >= Math.ceil(statuses.length * 0.8)) {
+  if (bloqueadas > 0) {
+    return [{
+      id: 'rate-limit-ok', severidade: 'info', titulo: 'Rate limiting observado',
+      detalhe: `De ${total} requisições rápidas, ${bloqueadas} responderam 429 (bloqueadas). O endpoint limita rajadas.`,
+    }];
+  }
+  if (temCabecalhoLimite) {
+    return [{
+      id: 'rate-limit-header', severidade: 'info', titulo: 'Cabeçalho de rate limit presente',
+      detalhe: `Nenhuma 429 em ${total} requisições, mas há cabeçalho RateLimit/Retry-After: existe controle declarado.`,
+    }];
+  }
+  if (ok >= Math.ceil(total * 0.8)) {
     return [{
       id: 'sem-rate-limit', severidade: 'media', titulo: 'Sem rate limiting observado',
-      detalhe: `${statuses.length} requisições rápidas: nenhuma 429 e nenhum cabeçalho RateLimit/Retry-After. A confirmar: o endpoint pode aceitar força bruta e abuso.`,
+      detalhe: `${ok}/${total} requisições rápidas passaram (2xx), nenhuma 429 e nenhum cabeçalho RateLimit/Retry-After. A confirmar: o endpoint pode aceitar força bruta e abuso.`,
       recomendacao: 'Aplicar rate limiting (por IP/token) e lockout progressivo nas rotas sensíveis.',
     }];
   }
@@ -147,18 +264,23 @@ async function pegar(url: string, headers: Record<string, string>): Promise<{ st
 }
 
 export function registerApiTestsRoutes(app: FastifyInstance) {
+  const Cabecalho = z.object({ nome: z.string().trim().min(1).max(128), valor: z.string().max(8192) });
   const Body = z.object({
     url: z.string().url(),
-    auth: z.object({ nome: z.string().trim().min(1).max(128), valor: z.string().max(8192) }).optional(),
+    auth: Cabecalho.optional(),
+    authB: Cabecalho.optional(), // segundo usuário, para BOLA com 2 tokens
     graphql: z.boolean().optional(),
     idor: z.boolean().optional(),
     ratelimit: z.boolean().optional(),
+    jwt: z.boolean().optional(),
+    jwtToken: z.string().max(8192).optional(), // token a analisar (senão usa o de auth)
+    rajada: z.number().int().min(1).max(RAJADA_MAX).optional(),
   });
 
   app.post('/api/api-tests', async (req, reply) => {
     const b = Body.safeParse(req.body);
     if (!b.success) return reply.status(400).send({ error: 'Informe uma URL http/https válida e, se quiser, um cabeçalho de autenticação.' });
-    const { url, auth, graphql, idor, ratelimit } = b.data;
+    const { url, auth, authB, graphql, idor, ratelimit, jwt, jwtToken, rajada } = b.data;
 
     let u: URL;
     try { u = new URL(url); } catch { return reply.status(400).send({ error: 'URL inválida.' }); }
@@ -168,6 +290,19 @@ export function registerApiTestsRoutes(app: FastifyInstance) {
     const headersBase = comAuth({ 'User-Agent': UA, Accept: 'application/json, */*' }, auth);
     const achados: Achado[] = [];
     const executados: string[] = [];
+    let jwtAnalise: JwtAnalise | undefined;
+
+    // JWT: análise local (não envia nada)
+    if (jwt) {
+      executados.push('Análise de JWT');
+      const token = (jwtToken ?? auth?.valor ?? '').trim();
+      if (!token) {
+        achados.push({ id: 'jwt-sem-token', severidade: 'info', titulo: 'JWT: nenhum token informado', detalhe: 'Cole o JWT no campo do token (ou preencha a autenticação com um Bearer).' });
+      } else {
+        jwtAnalise = analisarJwt(token);
+        achados.push(...jwtAnalise.achados);
+      }
+    }
 
     // GraphQL: introspecção
     if (graphql) {
@@ -203,12 +338,20 @@ export function registerApiTestsRoutes(app: FastifyInstance) {
           achados.push(...avaliarIdor(base, vizinho, semAuth, troca, !!auth?.nome));
         }
       }
+      // BOLA com dois tokens: A (dono) vs B (outro usuário) na MESMA URL
+      if (auth?.nome && authB?.nome) {
+        executados.push('BOLA (2 tokens A vs B)');
+        const comA = await pegar(url, headersBase);
+        const comB = await pegar(url, comAuth({ 'User-Agent': UA, Accept: 'application/json, */*' }, authB));
+        achados.push(...avaliarBolaDoisTokens(comA, comB));
+      }
     }
 
     // Rate limit: rajada
     if (ratelimit) {
-      executados.push('Rate limiting (rajada)');
-      const reqs = await Promise.all(Array.from({ length: RAJADA }, () => pegar(url, headersBase)));
+      const n = rajada ?? RAJADA_PADRAO;
+      executados.push(`Rate limiting (rajada de ${n})`);
+      const reqs = await Promise.all(Array.from({ length: n }, () => pegar(url, headersBase)));
       const validas = reqs.filter((r): r is NonNullable<typeof r> => !!r);
       if (validas.length) {
         const statuses = validas.map((r) => r.status);
@@ -217,7 +360,7 @@ export function registerApiTestsRoutes(app: FastifyInstance) {
       }
     }
 
-    const resultado: ResultadoApiTests = { url, escopo, ipResolvido: ip, autenticado: !!auth?.nome, achados, executados };
+    const resultado: ResultadoApiTests = { url, escopo, ipResolvido: ip, autenticado: !!auth?.nome, achados, executados, jwt: jwtAnalise };
     return resultado;
   });
 }
