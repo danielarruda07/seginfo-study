@@ -26,6 +26,24 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-03-testes-api',
+    data: '2026-12-03',
+    titulo: 'Testes de API autenticados (lote 2) — GraphQL, IDOR/BOLA, rate limit',
+    descricao:
+      'Segundo lote do teste manual de endpoint/API: uma ferramenta "Testes de API" para as checagens que ' +
+      'precisam de credencial e que o Scanner (sem login) nao cobre. GraphQL: dispara a query de ' +
+      'introspeccao — se o servidor devolve o schema inteiro, aponta que a introspeccao esta aberta. ' +
+      'IDOR/BOLA: acha um id numerico na URL, troca pelo vizinho e compara as respostas; tambem refaz a ' +
+      'chamada SEM a credencial pra ver se o recurso esta aberto. Rate limit: uma rajada de 10 requisicoes ' +
+      '— se nenhuma 429 e nenhum cabecalho de limite, acusa que o endpoint pode aceitar forca bruta. Tudo ' +
+      'somente leitura (nao muta dados) e os achados saem como "a confirmar". Guard-rails herdados do ' +
+      'Scanner: so http/https, timeout, escopo interno/externo, uso autorizado. A logica de veredito mora em ' +
+      'funcoes puras testadas. Licao: IDOR/rate limit sao indicios, nao prova — a ferramenta aponta onde ' +
+      'olhar, a confirmacao continua sendo manual.',
+    categoria: 'funcionalidade',
+    tags: ['pentest', 'api', 'idor', 'bola', 'graphql', 'rate-limit', 'devsecops'],
+  },
+  {
     id: 'proj-2026-12-03-console-requisicoes',
     data: '2026-12-03',
     titulo: 'Um Repeater proprio em vez de embutir o ARTEX',

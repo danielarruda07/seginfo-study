@@ -20,6 +20,7 @@ import { registerDescobertaRoutes } from './descoberta.js';
 import { registerExposicaoRoutes } from './exposicao.js';
 import { registerScanRoutes } from './scanEndpoint.js';
 import { registerConsoleRoutes } from './consoleRequisicao.js';
+import { registerApiTestsRoutes } from './apiTests.js';
 import { registerCodescanUserRoutes } from './codescan.js';
 import { exigirSessaoCofre, registerCofre2faRoutes, registrarEvento } from './cofre2fa.js';
 
@@ -318,5 +319,7 @@ export async function registerStateRoutes(app: FastifyInstance) {
   registerScanRoutes(app);
   // Console de requisições (Repeater/Postman server-side, alvo autorizado pelo operador)
   registerConsoleRoutes(app);
+  // Testes de API autenticados (GraphQL/IDOR/rate-limit, somente leitura, alvo autorizado)
+  registerApiTestsRoutes(app);
   registerCodescanUserRoutes(app);
 }

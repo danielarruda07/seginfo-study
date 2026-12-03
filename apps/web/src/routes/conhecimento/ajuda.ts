@@ -56,6 +56,22 @@ export const FERRAMENTAS: Ferramenta[] = [
     ],
   },
   {
+    id: 'testes-api', nome: 'Testes de API', frente: 'endpoint', to: '/testes-api', ia: 'nenhuma', exporta: false,
+    resumo: 'Checagens de API autenticadas que o Scanner não faz: introspecção de GraphQL, sinal de IDOR/BOLA (troca de id vizinho) e rate limiting (rajada). Só leitura, a partir do servidor.',
+    passos: [
+      'Abra Pentest de aplicação → Testes de API.',
+      'Cole a URL do endpoint (ex.: /recurso/123 para IDOR, /graphql para introspecção).',
+      'Se o alvo exige login, preencha o cabeçalho de autenticação (Authorization/Cookie/X-API-Key).',
+      'Marque os testes e clique em Rodar; leia os achados — são indícios a confirmar à mão.',
+    ],
+    resultado: 'Lista de achados (GraphQL exposto, possível IDOR/BOLA, ausência de rate limit) com severidade e mitigação; escopo interno/externo.',
+    limites: [
+      'Testes ATIVOS: disparam requisições reais (o IDOR troca o id por um vizinho). Só leitura (GET + query de introspecção), mas use em alvos autorizados.',
+      'IDOR/BOLA e rate limit são indícios: compare o conteúdo à mão antes de concluir.',
+      'Alcança a rede interna do homelab (roda no servidor): não aponte para terceiros.',
+    ],
+  },
+  {
     id: 'scanner', nome: 'Scanner de endpoints', frente: 'endpoint', to: '/scanner', ia: 'nenhuma', exporta: true,
     resumo: 'Testa uma URL de site ou API a partir do servidor do homelab: TLS, cabeçalhos de segurança, cookies, CORS, métodos HTTP, tecnologia, arquivos expostos (/.git, /.env, /actuator, swagger), OpenAPI e erro verboso.',
     passos: [
@@ -337,6 +353,7 @@ export const COMANDOS: Record<string, Comando[]> = {
 /** Ferramentas a mostrar no "Como usar" do rodapé de cada tela. */
 export const COMO_USAR_POR_ROTA: Record<string, string[]> = {
   '/console': ['console'],
+  '/testes-api': ['testes-api'],
   '/scanner': ['scanner', 'ativos', 'jwt', 'gate'],
   '/revisao-codigo': ['revisao', 'local', 'prompts', 'reposcan'],
   '/prompts': ['local', 'prompts'],
