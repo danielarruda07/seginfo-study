@@ -33,6 +33,7 @@ const RevisaoCodigo = lazy(async () => ({ default: (await import('@/routes/Revis
 const Ajuda = lazy(async () => ({ default: (await import('@/routes/Ajuda')).Ajuda }));
 const Prompts = lazy(async () => ({ default: (await import('@/routes/Prompts')).Prompts }));
 const Scanner = lazy(async () => ({ default: (await import('@/routes/Scanner')).Scanner }));
+const Console = lazy(async () => ({ default: (await import('@/routes/Console')).Console }));
 const Portfolio = lazy(async () => ({ default: (await import('@/routes/Portfolio')).Portfolio }));
 const Documentacao = lazy(async () => ({ default: (await import('@/routes/Documentacao')).Documentacao }));
 
@@ -82,6 +83,7 @@ const artexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/artex'
 const ajudaRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ajuda', component: Ajuda });
 const promptsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/prompts', component: Prompts });
 const scannerRoute = createRoute({ getParentRoute: () => rootRoute, path: '/scanner', component: Scanner });
+const consoleRoute = createRoute({ getParentRoute: () => rootRoute, path: '/console', component: Console });
 const portfolioRoute = createRoute({ getParentRoute: () => rootRoute, path: '/portfolio', component: Portfolio });
 const documentacaoRoute = createRoute({ getParentRoute: () => rootRoute, path: '/documentacao', component: Documentacao });
 
@@ -136,6 +138,7 @@ const routeTree = rootRoute.addChildren([
   ameacasRoute,
   exposicaoRoute,
   scannerRoute,
+  consoleRoute,
   revisaoCodigoRoute,
   artexRoute,
   ajudaRoute,

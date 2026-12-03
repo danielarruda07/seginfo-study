@@ -19,6 +19,7 @@ import { registerWazuhRoutes } from './wazuh.js';
 import { registerDescobertaRoutes } from './descoberta.js';
 import { registerExposicaoRoutes } from './exposicao.js';
 import { registerScanRoutes } from './scanEndpoint.js';
+import { registerConsoleRoutes } from './consoleRequisicao.js';
 import { registerCodescanUserRoutes } from './codescan.js';
 import { exigirSessaoCofre, registerCofre2faRoutes, registrarEvento } from './cofre2fa.js';
 
@@ -315,5 +316,7 @@ export async function registerStateRoutes(app: FastifyInstance) {
 
   // Scanner de higiene de endpoint/API (não destrutivo, alvo autorizado pelo operador)
   registerScanRoutes(app);
+  // Console de requisições (Repeater/Postman server-side, alvo autorizado pelo operador)
+  registerConsoleRoutes(app);
   registerCodescanUserRoutes(app);
 }

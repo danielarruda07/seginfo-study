@@ -39,6 +39,7 @@ const SECOES_FIXAS: NavSection[] = [
     title: 'Pentest de aplicação',
     items: [
       { to: '/scanner', label: 'Scanner de endpoints', icon: 'pi-bolt' },
+      { to: '/console', label: 'Console de requisições', icon: 'pi-send' },
       { to: '/revisao-codigo', label: 'Revisão de código (IA)', icon: 'pi-code' },
       { to: '/prompts', label: 'Prompts de pentest', icon: 'pi-comments' },
       { to: '/exposicao', label: 'Minha exposição', icon: 'pi-globe' },

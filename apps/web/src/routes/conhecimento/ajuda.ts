@@ -40,6 +40,22 @@ export interface Ferramenta {
 
 export const FERRAMENTAS: Ferramenta[] = [
   {
+    id: 'console', nome: 'Console de requisições', frente: 'endpoint', to: '/console', ia: 'nenhuma', exporta: false,
+    resumo: 'Repeater/Postman do lado do servidor: monte a requisição à mão (método, cabeçalhos, corpo, token Bearer), dispare pelo servidor do homelab e inspecione status, tempo, cabeçalhos e corpo (JSON formatado). Salva coleções no navegador.',
+    passos: [
+      'Abra Pentest de aplicação → Console de requisições.',
+      'Escolha o método, cole a URL (externa ou interna do homelab) e, se precisar, um token no campo Bearer.',
+      'Adicione cabeçalhos e, nos métodos de escrita, o corpo (ex.: JSON).',
+      'Clique em Enviar e leia a resposta; salve na coleção o que for reaproveitar.',
+    ],
+    resultado: 'Status, tempo, tamanho, escopo (interno/externo), cabeçalhos e corpo da resposta; coleção guardada no navegador.',
+    limites: [
+      'Dispara o método e o corpo que VOCÊ montar: num alvo de escrita/transação pode criar ou apagar dados. Use com cuidado e em alvos autorizados.',
+      'Alcança a rede interna do homelab (roda no servidor): não aponte para alvos de terceiros.',
+      'Resposta é lida até 512 KB; os tokens das coleções ficam só no seu navegador.',
+    ],
+  },
+  {
     id: 'scanner', nome: 'Scanner de endpoints', frente: 'endpoint', to: '/scanner', ia: 'nenhuma', exporta: true,
     resumo: 'Testa uma URL de site ou API a partir do servidor do homelab: TLS, cabeçalhos de segurança, cookies, CORS, métodos HTTP, tecnologia, arquivos expostos (/.git, /.env, /actuator, swagger), OpenAPI e erro verboso.',
     passos: [
@@ -320,6 +336,7 @@ export const COMANDOS: Record<string, Comando[]> = {
 
 /** Ferramentas a mostrar no "Como usar" do rodapé de cada tela. */
 export const COMO_USAR_POR_ROTA: Record<string, string[]> = {
+  '/console': ['console'],
   '/scanner': ['scanner', 'ativos', 'jwt', 'gate'],
   '/revisao-codigo': ['revisao', 'local', 'prompts', 'reposcan'],
   '/prompts': ['local', 'prompts'],

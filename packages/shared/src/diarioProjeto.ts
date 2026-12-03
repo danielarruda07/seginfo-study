@@ -26,6 +26,23 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-03-console-requisicoes',
+    data: '2026-12-03',
+    titulo: 'Um Repeater proprio em vez de embutir o ARTEX',
+    descricao:
+      'A pergunta foi "quero embarcar o ARTEX no app para testar endpoints/APIs". Separei as duas coisas: ' +
+      'o ARTEX e um motor ofensivo autonomo (AGPL, com historico de uso em vazamentos) e fica como solucao ' +
+      'apartada, nao embutido no produto. O que o pedido REALMENTE precisava era ferramenta de teste manual ' +
+      'de endpoint/API — e isso eu construo dentro do app, sem AGPL e sem autonomia perigosa. Primeiro lote: ' +
+      'um Console de requisicoes (Repeater/Postman do lado do servidor): o operador monta metodo, cabecalhos, ' +
+      'corpo e token, dispara pelo servidor (que alcanca a rede interna do homelab) e le a resposta formatada. ' +
+      'Guard-rails: so http/https, resposta limitada, cabecalhos reservados ignorados, tokens so no navegador. ' +
+      'Licao: quando alguem pede uma ferramenta perigosa, quase sempre o que se quer e a capacidade, nao aquela ' +
+      'implementacao — vale achar a versao segura que entrega o mesmo valor.',
+    categoria: 'funcionalidade',
+    tags: ['pentest', 'console-requisicoes', 'api', 'devsecops', 'decisao', 'ferramentas'],
+  },
+  {
     id: 'proj-2026-11-28-artex-codigo-fonte',
     data: '2026-11-28',
     titulo: 'Caca ao ARTEX aterrada no codigo-fonte do framework',
