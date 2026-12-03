@@ -26,6 +26,25 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-03-testes-api-fundo-b',
+    data: '2026-12-03',
+    titulo: 'Testes de API que escrevem: BFLA e mass assignment com trava dupla',
+    descricao:
+      'Depois dos testes de leitura, entraram os que MUTAM dados — e com eles uma decisao de seguranca ' +
+      'importante. BFLA (autorizacao de nivel de funcao) chama um metodo sensivel (PUT/PATCH/DELETE) ' +
+      'direto com um token de baixo privilegio: se executa, a funcao confia so na sessao, nao no papel. ' +
+      'Mass assignment injeta campos como role/isAdmin sobre um corpo legitimo e ve se a API os aceita e ' +
+      'devolve. Como os dois escrevem de verdade, ficam atras de uma TRAVA DUPLA: o servidor so roda se a ' +
+      'requisicao trouxer permitirEscrita:true (num endpoint separado do de leitura) e a tela so habilita ' +
+      'com um opt-in explicito e aviso vermelho. Nada muta sozinho. Licao: ferramenta ofensiva boa nao e ' +
+      'a que faz tudo automatico — e a que deixa o gatilho destrutivo dificil de puxar sem querer, ' +
+      'mantendo a decisao com o operador. A logica (montar o corpo injetado, detectar reflexo, classificar ' +
+      'o veredito) e pura e testada; so alvos autorizados de QA, e nenhum dado de cliente no repositorio.',
+    categoria: 'decisao',
+    tags: ['api', 'bfla', 'mass-assignment', 'pentest', 'autorizacao', 'seguranca'],
+    projetoId: null,
+  },
+  {
     id: 'proj-2026-12-03-testes-api-fundo-a',
     data: '2026-12-03',
     titulo: 'Testes de API mais fundos: BOLA com 2 tokens, analise de JWT e rate limit medido',
