@@ -56,6 +56,22 @@ export const FERRAMENTAS: Ferramenta[] = [
     ],
   },
   {
+    id: 'descoberta-conteudo', nome: 'Descoberta de conteúdo', frente: 'endpoint', to: '/descoberta-conteudo', ia: 'nenhuma', exporta: false,
+    resumo: 'Fuzzing de caminhos: testa uma lista de nomes comuns (admin, backups, .env, APIs antigas) + palavras suas contra a URL base e mostra o que responde (200/301/401/403). Escopo travado na origem do alvo.',
+    passos: [
+      'Abra Pentest de aplicação → Descoberta de conteúdo.',
+      'Cole a URL base (ex.: https://alvo/ ou https://alvo/app).',
+      'Deixe a lista embutida ligada e, se quiser, acrescente palavras (uma por linha) e extensões (bak, old, zip).',
+      'Se o alvo exige login, preencha o cabeçalho de autenticação. Clique em Descobrir e abra os caminhos encontrados.',
+    ],
+    resultado: 'Lista dos caminhos que responderam diferente de 404, com status (encontrado/protegido/redireciona), tamanho e tipo; contagem de testados e 404; aviso de soft-404.',
+    limites: [
+      'Teste ATIVO: dispara muitas requisições GET ao alvo. Só na MESMA origem da URL base (escopo travado). Use em alvos autorizados.',
+      'Até 250 caminhos por varredura, concorrência limitada; não baixa o corpo (lê status/tamanho).',
+      'Soft-404 (site que responde 200 a tudo) é detectado e filtrado, mas confira os encontrados à mão.',
+    ],
+  },
+  {
     id: 'testes-api', nome: 'Testes de API', frente: 'endpoint', to: '/testes-api', ia: 'nenhuma', exporta: false,
     resumo: 'Checagens de API autenticadas que o Scanner não faz: introspecção de GraphQL, sinal de IDOR/BOLA (troca de id vizinho) e rate limiting (rajada). Só leitura, a partir do servidor.',
     passos: [
@@ -354,6 +370,7 @@ export const COMANDOS: Record<string, Comando[]> = {
 export const COMO_USAR_POR_ROTA: Record<string, string[]> = {
   '/console': ['console'],
   '/testes-api': ['testes-api'],
+  '/descoberta-conteudo': ['descoberta-conteudo'],
   '/scanner': ['scanner', 'ativos', 'jwt', 'gate'],
   '/revisao-codigo': ['revisao', 'local', 'prompts', 'reposcan'],
   '/prompts': ['local', 'prompts'],

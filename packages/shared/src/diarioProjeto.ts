@@ -26,6 +26,25 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-03-descoberta-conteudo',
+    data: '2026-12-03',
+    titulo: 'Descoberta de conteudo (lote 3) — fuzzing de caminhos com escopo travado',
+    descricao:
+      'Terceiro e ultimo lote do teste de endpoint/API: uma ferramenta de descoberta de conteudo ' +
+      '(fuzzing de caminhos). Pega uma wordlist embutida de nomes comuns (admin, backups, .env, .git, ' +
+      'swagger, actuator, APIs antigas) mais palavras e extensoes que o operador adiciona, testa cada uma ' +
+      'contra a URL base e mostra o que responde diferente de 404. A regra de ouro aqui e o ESCOPO ' +
+      'TRAVADO: todo candidato e resolvido na origem da base e qualquer um que tente escapar para outro ' +
+      'host e descartado — a ferramenta nunca sai do alvo que o operador digitou. Para nao encher de ' +
+      'falso-positivo, ela detecta soft-404 (site que responde 200 a tudo) sondando um caminho inexistente ' +
+      'antes e filtrando os 200 de tamanho igual. Guard-rails: ate 250 caminhos, concorrencia limitada, ' +
+      'nao baixa o corpo (le status/tamanho pelo content-length). Com isso fecham os 3 lotes que o Daniel ' +
+      'pediu em vez de embutir o ARTEX. Licao: numa ferramenta que varre, o limite de escopo e tao ' +
+      'importante quanto o que ela encontra — e ele mora numa funcao pura, testavel.',
+    categoria: 'funcionalidade',
+    tags: ['pentest', 'descoberta-conteudo', 'fuzzing', 'wordlist', 'escopo', 'devsecops'],
+  },
+  {
     id: 'proj-2026-12-03-testes-api',
     data: '2026-12-03',
     titulo: 'Testes de API autenticados (lote 2) — GraphQL, IDOR/BOLA, rate limit',

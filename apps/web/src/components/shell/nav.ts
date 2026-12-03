@@ -41,6 +41,7 @@ const SECOES_FIXAS: NavSection[] = [
       { to: '/scanner', label: 'Scanner de endpoints', icon: 'pi-bolt' },
       { to: '/console', label: 'Console de requisições', icon: 'pi-send' },
       { to: '/testes-api', label: 'Testes de API', icon: 'pi-sitemap' },
+      { to: '/descoberta-conteudo', label: 'Descoberta de conteúdo', icon: 'pi-search-plus' },
       { to: '/revisao-codigo', label: 'Revisão de código (IA)', icon: 'pi-code' },
       { to: '/prompts', label: 'Prompts de pentest', icon: 'pi-comments' },
       { to: '/exposicao', label: 'Minha exposição', icon: 'pi-globe' },
