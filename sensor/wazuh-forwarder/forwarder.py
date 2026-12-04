@@ -18,6 +18,8 @@ Configuracao por variaveis de ambiente (arquivo EnvironmentFile do systemd, modo
   IGNORAR_IPS                IPs/redes de origem a descartar (ex.: testes internos), separados por virgula
   INCLUIR_WINDOWS            true/false (padrao true): alertas de Windows/Sysmon com MITRE
   WINDOWS_NIVEL_MIN          nivel minimo da regra para Windows (padrao 6)
+  INCLUIR_MONITOR_AWS        true/false (padrao true): alertas do monitoramento da AWS (WAF, Cognito) gerados pelo proprio manager
+  MONITOR_AWS_NIVEL_MIN      nivel minimo da regra para esses alertas (padrao 7; abaixo disso e ruido de coleta)
   FLUSH_S                    intervalo de envio em segundos (padrao 10)
   DRY_RUN                    true: so imprime os eventos convertidos, nao envia
   DESDE_INICIO               true: na primeira execucao le o alerts.json do dia desde o inicio
@@ -52,6 +54,8 @@ CFG = {
     'flush': float(env('FLUSH_S', '10')),
     'win': env('INCLUIR_WINDOWS', 'true') == 'true',
     'win_min': int(env('WINDOWS_NIVEL_MIN', '6')),
+    'aws': env('INCLUIR_MONITOR_AWS', 'true') == 'true',
+    'aws_min': int(env('MONITOR_AWS_NIVEL_MIN', '7')),
     'dry': env('DRY_RUN', 'false') == 'true',
     'desde_inicio': env('DESDE_INICIO', 'false') == 'true',
     'geoip': env('GEOIP_CSV', '/var/lib/seginfo-forwarder/dbip-country-lite.csv.gz'),
@@ -553,12 +557,49 @@ def de_producao(a, regra, d):
             'servico': clip(system.get('channel') or a.get('location'), 32), 'detalhes': det}
 
 
+# Alertas do monitoramento da AWS da Ether (regras proprias no manager). O agente e o 000 (o manager),
+# por isso ambiente_alerta() os trataria como nao classificados; o evento, porem, e de producao.
+GRUPOS_MONITOR_AWS = {'waf_block': 'AWS WAF', 'cognito_faixas': 'Cognito (login por IP)', 'cognito_tenant': 'Cognito (risco de login)'}
+# So estes campos seguem para o Radar: nada de e-mail, sub de usuario, cidade ou corpo de requisicao.
+CAMPOS_MONITOR_AWS = ('decisao', 'motivo', 'modo', 'sinal', 'faixa', 'falhas', 'usuarios', 'falhas_2h', 'risco_decisao', 'pais')
+
+
+def de_monitor_aws(a, regra, d):
+    """WAF (decisao de bloqueio) e Cognito (faixas por IP, risco de login). Nivel minimo proprio para nao inundar a tela."""
+    if int(regra.get('level', 0)) < CFG['aws_min']:
+        return None
+    grupos = set(regra.get('groups') or [])
+    origem = next((rotulo for g, rotulo in GRUPOS_MONITOR_AWS.items() if g in grupos), None)
+    if not origem:
+        return None
+    if 'waf_block' in grupos:
+        acao = 'bloqueio' if d.get('decisao') in ('bloquearia', 'bloqueado') else 'outro'
+    elif 'cognito_faixas' in grupos:
+        acao = 'login_ok' if (d.get('dex_monitor') or {}).get('check') == 'spray_sucesso' else 'login_falha'
+    else:
+        acao = 'login_falha'  # cognito_tenant: login barrado pelo risco ou credencial comprometida
+    try:
+        ip = str(ipaddress.ip_address(str(d.get('ip'))))
+    except ValueError:
+        ip = None
+    det = detalhes_base(a, regra)
+    det.update({'ambiente': 'producao', 'origem': origem})
+    for k in CAMPOS_MONITOR_AWS:
+        v = d.get(k)
+        if v is not None and v != '':
+            det[k] = v if isinstance(v, (int, float, bool)) else clip(v, 64)
+    return {'fonte': 'wazuh', 'ambiente': 'producao', 'ocorridoEm': quando(a), 'ipOrigem': ip,
+            'acao': acao, 'alvo': origem, 'servico': 'aws', 'detalhes': det}
+
+
 def converter(alerta):
     regra = alerta.get('rule') or {}
     grupos = set(regra.get('groups') or [])
     d = alerta.get('data') or {}
     if ambiente_alerta(alerta) == 'producao':
         ev = de_producao(alerta, regra, d)
+    elif CFG['aws'] and grupos & set(GRUPOS_MONITOR_AWS):
+        ev = de_monitor_aws(alerta, regra, d)
     elif 'cowrie' in grupos or str(d.get('eventid', '')).startswith('cowrie.'):
         ev = de_cowrie(alerta, regra, d)
     elif 'dionaea' in grupos:

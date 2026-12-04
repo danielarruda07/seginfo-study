@@ -155,6 +155,69 @@ class ProducaoTest(unittest.TestCase):
         self.assertEqual(fw.ambiente_alerta({'agent': {'id': '000', 'name': 'range-wazuh'}}), 'nao_classificado')
 
 
+class MonitorAwsTest(unittest.TestCase):
+    """Alertas do monitoramento da AWS (WAF e Cognito) que o proprio manager gera: agente 000, evento de producao."""
+
+    def alerta(self, nivel, grupos, data, regra='100890'):
+        return {'timestamp': '2026-12-04T17:00:00.000-0300', 'agent': {'id': '000', 'name': 'range-wazuh'},
+                'rule': {'id': regra, 'level': nivel, 'groups': grupos, 'description': 'descricao da regra'}, 'data': data}
+
+    def test_decisao_de_bloqueio_do_waf_vira_producao_com_acao_bloqueio(self):
+        ev = fw.converter(self.alerta(7, ['waf_block'], {'ip': '203.0.113.9', 'decisao': 'bloquearia', 'modo': 'simulacao', 'motivo': 'sinal_automatico'}))
+        self.assertEqual(ev['ambiente'], 'producao')
+        self.assertEqual(ev['fonte'], 'wazuh')
+        self.assertEqual(ev['acao'], 'bloqueio')
+        self.assertEqual(ev['ipOrigem'], '203.0.113.9')
+        self.assertEqual(ev['alvo'], 'AWS WAF')
+        self.assertEqual(ev['detalhes']['decisao'], 'bloquearia')
+        self.assertEqual(ev['detalhes']['modo'], 'simulacao')
+        self.assertEqual(ev['detalhes']['regra'], '100890')
+
+    def test_decisao_humana_nao_e_bloqueio(self):
+        ev = fw.converter(self.alerta(9, ['waf_block'], {'ip': '203.0.113.9', 'decisao': 'aprovacao_humana', 'motivo': 'ip_de_cdn'}, '100896'))
+        self.assertEqual(ev['acao'], 'outro')
+        self.assertEqual(ev['detalhes']['motivo'], 'ip_de_cdn')
+
+    def test_faixa_de_login_e_spray_com_sucesso(self):
+        falha = fw.converter(self.alerta(10, ['cognito_faixas'], {'ip': '203.0.113.9', 'dex_monitor': {'check': 'faixa_ip'}, 'sinal': 'usuarios', 'faixa': 'bloqueio', 'falhas': 8, 'usuarios': 6}, '100894'))
+        self.assertEqual(falha['acao'], 'login_falha')
+        self.assertEqual(falha['detalhes']['usuarios'], 6)
+        ok = fw.converter(self.alerta(12, ['cognito_faixas'], {'ip': '203.0.113.9', 'dex_monitor': {'check': 'spray_sucesso'}, 'falhas_2h': 14}, '100895'))
+        self.assertEqual(ok['acao'], 'login_ok')
+        self.assertEqual(ok['alvo'], 'Cognito (login por IP)')
+
+    def test_nivel_abaixo_do_minimo_nao_e_encaminhado(self):
+        self.assertIsNone(fw.converter(self.alerta(4, ['waf_block'], {'ip': '203.0.113.9', 'decisao': 'ja_bloqueado'}, '100898')))
+        self.assertIsNone(fw.converter(self.alerta(3, ['cognito_tenant'], {'ip': '203.0.113.9'}, '100760')))
+
+    def test_desligado_por_variavel(self):
+        antes = fw.CFG['aws']
+        fw.CFG['aws'] = False
+        try:
+            self.assertIsNone(fw.converter(self.alerta(10, ['waf_block'], {'ip': '203.0.113.9', 'decisao': 'bloqueado'})))
+        finally:
+            fw.CFG['aws'] = antes
+
+    def test_nao_leva_dado_pessoal(self):
+        import json
+        ev = fw.converter(self.alerta(10, ['cognito_tenant'], {
+            'ip': '203.0.113.9', 'usuario_nome': 'joao.pec***@gm***.com', 'usuario_sub': 'sub-secreto', 'cidade': 'Minneola',
+            'pais': 'United States', 'risco_decisao': 'ACCOUNT_TAKEOVER', 'dispositivo': 'Chrome 158'}, '100761'))
+        texto = json.dumps(ev)
+        for proibido in ('joao.pec', 'sub-secreto', 'Minneola', 'Chrome 158'):
+            self.assertNotIn(proibido, texto)
+        self.assertEqual(ev['detalhes']['risco_decisao'], 'ACCOUNT_TAKEOVER')
+        self.assertEqual(ev['detalhes']['pais'], 'United States')
+        self.assertNotIn('usuarioTentado', ev)
+
+    def test_ip_invalido_fica_sem_origem(self):
+        ev = fw.converter(self.alerta(10, ['waf_block'], {'ip': 'lixo', 'decisao': 'bloqueado'}))
+        self.assertNotIn('ipOrigem', ev)
+
+    def test_alerta_de_outro_grupo_continua_ignorado(self):
+        self.assertIsNone(fw.converter(self.alerta(10, ['corpx'], {'ip': '203.0.113.9'}, '100771')))
+
+
 class VarreduraTest(unittest.TestCase):
     def test_varredura_vinda_da_internet_vira_scan_do_laboratorio(self):
         a = {'timestamp': '2026-11-16T19:30:01.000-0300', 'agent': {'id': '000', 'name': 'range-wazuh'},

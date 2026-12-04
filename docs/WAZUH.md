@@ -8,6 +8,8 @@ Cada evento possui `ambiente`, independente de `escopo` (origem pública, privad
 
 Alertas de produção chegam como fonte `wazuh`, a partir do nível 3, sem exigir MITRE ou IP remoto. IP ausente não é preenchido com o endereço do agente. A lista `IGNORAR_IPS`, usada para reduzir testes do laboratório, não é aplicada a alertas identificados como produção. A coleta conserva metadados da regra, agente, canal e caminhos de FIM; não encaminha comandos, diffs, senhas ou corpos completos de eventos de produção. A biblioteca não arquiva automaticamente comandos de produção.
 
+Os alertas do monitoramento da AWS da Ether (grupos `waf_block`, `cognito_faixas` e `cognito_tenant`) são gerados por regras do próprio manager, então o agente é o `000` e o ambiente nunca seria inferido como produção. O forwarder os reconhece pelo grupo, marca-os como `producao`, fonte `wazuh`, e usa nível mínimo próprio (`MONITOR_AWS_NIVEL_MIN`, padrão 7), porque abaixo disso é ruído de coleta. `INCLUIR_MONITOR_AWS=false` desliga. Só seguem decisão, motivo, modo, faixa, contagens, país e o IP de origem; e-mail, identificador de usuário, cidade, dispositivo e corpo de requisição não são encaminhados.
+
 Atualizar o app não atualiza o forwarder da VM do Wazuh. Instale a versão publicada de `sensor/wazuh-forwarder/forwarder.py`, comparando o arquivo ativo antes de substituir e preservando seu estado. A mudança não reprocessa automaticamente alertas antigos já ultrapassados pelo cursor do coletor.
 
 A página **Blue Team e honeypot → Wazuh** reúne duas fontes diferentes:
