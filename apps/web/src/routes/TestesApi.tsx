@@ -3,6 +3,7 @@ import { InputText } from 'primereact/inputtext';
 import { InputTextarea } from 'primereact/inputtextarea';
 import { InputNumber } from 'primereact/inputnumber';
 import { Dropdown } from 'primereact/dropdown';
+import { Panel } from 'primereact/panel';
 import { Button } from 'primereact/button';
 import { Checkbox } from 'primereact/checkbox';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -104,6 +105,21 @@ export function TestesApi() {
       <StatusStrip tone="warn" icon="pi-exclamation-triangle">
         Testes ativos disparam requisições reais ao alvo (só leitura/GET): o IDOR troca o id e o BOLA tenta ler o objeto de A com o token de B. A análise de JWT é 100% local (não envia nada). Use apenas contra alvos que você tem autorização para testar. Os achados são "a confirmar" — reproduza à mão.
       </StatusStrip>
+
+      <Panel header="Como executar (passo a passo)" toggleable collapsed className="iv-mt">
+        <ol style={{ margin: 0, paddingLeft: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <li><strong>URL</strong>: cole o endpoint (ex.: <code>https://api.exemplo.com/v1/recurso/123</code> para IDOR, <code>/graphql</code> para introspecção).</li>
+          <li><strong>Usuário A</strong>: preencha o cabeçalho de login (ex.: <code>Authorization</code> = <code>Bearer eyJ…</code>). É a credencial principal.</li>
+          <li><strong>Usuário B</strong> (opcional): token de OUTRO usuário — habilita o <strong>BOLA A vs B</strong> (lê o objeto de A com o token de B).</li>
+          <li><strong>Analisar JWT</strong>: marque e cole o token (ou use o de A) — análise 100% local, nada é enviado.</li>
+          <li><strong>Rate limiting</strong>: comece com rajada baixa (10) e aumente devagar; num WAF, o bloqueio pode vir como 429 <em>ou</em> 403.</li>
+          <li>Clique em <strong>Rodar testes</strong> e leia os achados (severidade + mitigação). São indícios — confirme à mão.</li>
+          <li><strong>Testes de escrita</strong> (BFLA / mass assignment): MUTAM dados. Só marque “permitir escrita” em QA/homologação autorizado e use objeto descartável.</li>
+        </ol>
+        <p className="in-muted-p" style={{ margin: '0.5rem 0 0' }}>
+          Roda no servidor (sai pelo IP do homelab). Guia completa no “Como usar” ao final da página.
+        </p>
+      </Panel>
 
       <section className="iv-card iv-mt">
         <div className="iv-row iv-wrap" style={{ gap: '0.5rem', alignItems: 'center' }}>

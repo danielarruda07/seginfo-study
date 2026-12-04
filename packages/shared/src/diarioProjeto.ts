@@ -26,6 +26,22 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-04-como-executar-na-tela',
+    data: '2026-12-04',
+    titulo: 'Passo a passo dentro da tela de testes',
+    descricao:
+      'Pequeno ajuste de UX com grande efeito na pratica: um painel recolhivel "Como executar" no topo ' +
+      'das telas de Testes de API e Testes de webhook, com os passos objetivos (preencher URL, token do ' +
+      'usuario A, token do usuario B para o BOLA, analise de JWT local, rajada crescente no rate-limit) e ' +
+      'o lembrete de que os testes de escrita mutam dados e so rodam em QA. Antes o guia existia so no ' +
+      '"Como usar" do rodape; agora fica a um clique de quem esta executando. Licao: ferramenta de ' +
+      'seguranca so vira habito quando o proximo passo esta na frente de quem usa, nao escondido na ' +
+      'documentacao. So front, sem mudar logica.',
+    categoria: 'funcionalidade',
+    tags: ['ux', 'ajuda', 'api', 'webhook', 'pentest'],
+    projetoId: null,
+  },
+  {
     id: 'proj-2026-12-03-testes-webhook',
     data: '2026-12-03',
     titulo: 'Testes de webhook nos dois sentidos: analisar a saida, atacar a entrada',

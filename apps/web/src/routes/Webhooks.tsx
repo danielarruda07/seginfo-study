@@ -3,6 +3,7 @@ import { InputText } from 'primereact/inputtext';
 import { InputTextarea } from 'primereact/inputtextarea';
 import { Button } from 'primereact/button';
 import { Checkbox } from 'primereact/checkbox';
+import { Panel } from 'primereact/panel';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pill, StatusStrip, EmptyState } from '@/components/InfraKit';
 import { ComoUsar } from '@/components/ComoUsar';
@@ -104,6 +105,19 @@ export function Webhooks() {
     <div>
       <PageHeader title="Testes de webhook"
         subtitle="Dois sentidos: analisar um webhook de SAÍDA (segredo na URL, destino interno/SSRF, falta de assinatura, dado sensível) e testar um endpoint de ENTRADA (aceita sem assinatura? com assinatura errada? replay?)." />
+
+      <Panel header="Como executar (passo a passo)" toggleable collapsed className="iv-mt">
+        <ol style={{ margin: 0, paddingLeft: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+          <li><strong>Saída</strong> (a app dispara): cole a URL de destino, os cabeçalhos (<code>Nome: valor</code> por linha) e o corpo; clique em <strong>Analisar saída</strong>. É análise local — nada é enviado.</li>
+          <li>Leia os achados de saída: segredo na URL, destino interno/metadata (SSRF), HTTP sem TLS, falta de assinatura HMAC, dado sensível no corpo.</li>
+          <li><strong>Entrada</strong> (a app recebe): marque <strong>permitir</strong> — isso envia eventos REAIS ao receptor. Use só em QA/homologação autorizado.</li>
+          <li>Informe a URL do receptor e o corpo do evento; a ferramenta manda sem assinatura, com assinatura errada e replay.</li>
+          <li>Para o <strong>replay</strong>: forneça o cabeçalho de assinatura com um valor VÁLIDO (assinatura real capturada de um evento).</li>
+        </ol>
+        <p className="in-muted-p" style={{ margin: '0.5rem 0 0' }}>
+          Saída não faz rede; entrada é ativa (sai pelo IP do homelab). Guia completa no “Como usar” ao final da página.
+        </p>
+      </Panel>
 
       <section className="iv-card iv-mt">
         <label className="iv-section-label" style={{ display: 'block' }}>Saída — a app dispara (análise, não envia nada)</label>
