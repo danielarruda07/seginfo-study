@@ -20,13 +20,23 @@ export interface FiltroAlertas {
   regraId?: string;
   texto?: string;
   limite: number;
+  /** Separa produção (agentes prod-*) do laboratório; sem valor, não filtra. */
+  ambiente?: AmbienteWazuh;
+}
+
+/** Filtro de ambiente pelo nome do agente: produção = prefixo prod-, laboratório = o resto. */
+function filtroDeAmbiente(ambiente: AmbienteWazuh = 'todos'): { filtro: unknown[]; excluir: unknown[] } {
+  const prod = { prefix: { 'agent.name': PREFIXO_PRODUCAO } };
+  return { filtro: ambiente === 'producao' ? [prod] : [], excluir: ambiente === 'laboratorio' ? [prod] : [] };
 }
 
 /** Corpo da busca: últimas N horas, nível mínimo e filtros opcionais, mais recentes primeiro. */
 export function consultaDeAlertas(f: FiltroAlertas): Record<string, unknown> {
+  const amb = filtroDeAmbiente(f.ambiente);
   const filtros: unknown[] = [
     { range: { timestamp: { gte: `now-${f.horas}h` } } },
     { range: { 'rule.level': { gte: f.nivelMinimo } } },
+    ...amb.filtro,
   ];
   if (f.agente) filtros.push({ term: { 'agent.name': f.agente } });
   if (f.regraId) filtros.push({ term: { 'rule.id': f.regraId } });
@@ -35,12 +45,12 @@ export function consultaDeAlertas(f: FiltroAlertas): Record<string, unknown> {
     size: f.limite,
     sort: [{ timestamp: { order: 'desc' } }],
     _source: ['timestamp', 'rule.id', 'rule.level', 'rule.description', 'rule.groups', 'rule.mitre.id', 'agent.id', 'agent.name', 'data.srcip', 'data.dstuser', 'location'],
-    query: { bool: { filter: filtros, must: deve } },
+    query: { bool: { filter: filtros, must: deve, ...(amb.excluir.length ? { must_not: amb.excluir } : {}) } },
     aggs: { por_regra: { terms: { field: 'rule.description', size: 10 } }, por_agente: { terms: { field: 'agent.name', size: 10 } } },
   };
 }
 
-interface Bucket { key: string; doc_count: number; [k: string]: unknown }
+interface Bucket { key: string | number; doc_count: number; [k: string]: unknown }
 type RespostaBusca = {
   hits?: { total?: { value?: number }; hits?: { _source?: unknown }[] };
   aggregations?: Record<string, { buckets?: Bucket[] }>;
@@ -114,6 +124,79 @@ export async function wazuhBuscarAlertas(f: FiltroAlertas): Promise<unknown> {
     principaisAgentes: resumo('por_agente'),
     alertas: (r.hits?.hits ?? []).map((h) => h._source),
   };
+}
+
+// ---------------------------------------------------------------- resumo e tendência (tela do Wazuh)
+
+export interface ContagemWazuh { valor: string; total: number }
+export interface ResumoWazuh { total: number; principaisRegras: ContagemWazuh[]; principaisAgentes: ContagemWazuh[] }
+export interface IntervaloTendencia { inicio: string; total: number }
+
+/** Até 48 h o gráfico é por hora; acima disso, por dia (7 e 30 dias da tela). */
+export const intervaloDaTendencia = (horas: number): '1h' | '1d' => (horas <= 48 ? '1h' : '1d');
+
+/**
+ * Alertas por intervalo na janela das últimas N horas, com os intervalos vazios preenchidos
+ * (extended_bounds em milissegundos) para o gráfico não "pular" horas sem alerta.
+ * `agora` é injetável para o teste ficar determinístico.
+ */
+export function consultaDeTendencia(horas: number, nivelMinimo: number, ambiente: AmbienteWazuh = 'todos', agora: number = Date.now()): Record<string, unknown> {
+  const amb = filtroDeAmbiente(ambiente);
+  const inicio = agora - horas * 3_600_000;
+  return {
+    size: 0,
+    track_total_hits: false,
+    query: {
+      bool: {
+        filter: [
+          { range: { timestamp: { gte: inicio, lte: agora, format: 'epoch_millis' } } },
+          { range: { 'rule.level': { gte: nivelMinimo } } },
+          ...amb.filtro,
+        ],
+        ...(amb.excluir.length ? { must_not: amb.excluir } : {}),
+      },
+    },
+    aggs: {
+      por_intervalo: {
+        date_histogram: { field: 'timestamp', fixed_interval: intervaloDaTendencia(horas), min_doc_count: 0, extended_bounds: { min: inicio, max: agora } },
+      },
+    },
+  };
+}
+
+/** Baldes do date_histogram para { inicio ISO, total }. A chave vem em milissegundos. */
+export function intervalosDaResposta(r: RespostaBusca): IntervaloTendencia[] {
+  return (r.aggregations?.por_intervalo?.buckets ?? []).flatMap((b) => {
+    const ms = Number(b.key);
+    return Number.isFinite(ms) ? [{ inicio: new Date(ms).toISOString(), total: b.doc_count }] : [];
+  });
+}
+
+/** Cache curto: a tela atualiza a cada 60 s e várias pessoas/abas não devem multiplicar consultas ao indexador. */
+const cacheCurto = new Map<string, { em: number; valor: unknown }>();
+const TTL_CURTO_MS = 60_000;
+async function comCacheCurto<T>(chave: string, buscar: () => Promise<T>): Promise<T> {
+  const c = cacheCurto.get(chave);
+  if (c && Date.now() - c.em < TTL_CURTO_MS) return c.valor as T;
+  const valor = await buscar();
+  if (cacheCurto.size >= 100) cacheCurto.delete(cacheCurto.keys().next().value as string);
+  cacheCurto.set(chave, { em: Date.now(), valor });
+  return valor;
+}
+
+/** Totais e top 10 de regras e agentes na janela, para o painel da tela. */
+export function wazuhResumo(horas: number, nivelMinimo: number, ambiente: AmbienteWazuh = 'todos'): Promise<ResumoWazuh> {
+  return comCacheCurto(`resumo:${horas}:${nivelMinimo}:${ambiente}`, async () => {
+    const r = await buscarNoIndexador(consultaDeAlertas({ horas, nivelMinimo, limite: 0, ambiente }));
+    const resumo = (k: string) => baldes(r.aggregations?.[k]).map((b) => ({ valor: String(b.key), total: b.doc_count }));
+    return { total: r.hits?.total?.value ?? 0, principaisRegras: resumo('por_regra'), principaisAgentes: resumo('por_agente') };
+  });
+}
+
+/** Alertas por hora (até 48 h) ou por dia, na janela e no nível pedidos. */
+export function wazuhTendencia(horas: number, nivelMinimo: number, ambiente: AmbienteWazuh = 'todos'): Promise<IntervaloTendencia[]> {
+  return comCacheCurto(`tendencia:${horas}:${nivelMinimo}:${ambiente}`, async () =>
+    intervalosDaResposta(await buscarNoIndexador(consultaDeTendencia(horas, nivelMinimo, ambiente))));
 }
 
 // ---------------------------------------------------------------- alertas por técnica ATT&CK

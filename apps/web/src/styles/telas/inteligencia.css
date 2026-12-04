@@ -91,6 +91,26 @@ button.in-top__item:focus-visible { outline: 2px solid var(--alvoar-teal-600); o
 .wazuh-agent small { overflow-wrap: anywhere; }
 .wazuh-daemons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .wazuh-daemon { display: flex; align-items: center; gap: .5rem; padding: .4rem .55rem; border: 1px solid var(--surface-border); border-radius: var(--radius-sm); font-size: .82rem; }
+/* Painel do indexador: rankings em barras horizontais e linha do tempo em colunas, só CSS. */
+.wazuh-painel { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.wazuh-painel h4 { margin: 0 0 .5rem; font-size: .9rem; }
+.wazuh-painel__largo { grid-column: 1 / -1; }
+.wazuh-barras { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.wazuh-barras__linha { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: .6rem; font-size: .82rem; }
+.wazuh-barras__rotulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wazuh-barras__trilho { display: block; height: .6rem; border-radius: 999px; background: var(--surface-ground); overflow: hidden; }
+.wazuh-barras__barra { display: block; height: 100%; border-radius: 999px; background: var(--primary-color, var(--tone-danger)); }
+.wazuh-barras__valor { min-width: 2.5ch; text-align: right; }
+.wazuh-tempo { margin: 0; }
+.wazuh-tempo__colunas { display: flex; align-items: flex-end; gap: 2px; height: 8rem; padding-bottom: 1px; border-bottom: 1px solid var(--surface-border); }
+.wazuh-tempo__coluna { flex: 1 1 0; min-width: 2px; height: 100%; display: flex; align-items: flex-end; }
+.wazuh-tempo__barra { display: block; width: 100%; border-radius: 2px 2px 0 0; background: var(--primary-color, var(--tone-danger)); }
+.wazuh-tempo__barra[data-vazio='true'] { height: 2px; background: var(--surface-border); }
+.wazuh-tempo__coluna:hover .wazuh-tempo__barra { filter: brightness(1.15); }
+.wazuh-tempo__eixo { display: flex; justify-content: space-between; margin-top: .3rem; font-size: .72rem; color: var(--text-color-secondary, inherit); }
+/* Alerta de nível 12 ou mais: a linha inteira ganha um fundo vermelho sutil. */
+.p-datatable .p-datatable-tbody > tr.wazuh-linha-critica,
+.p-datatable .p-datatable-tbody > tr.wazuh-linha-critica > td { background: color-mix(in srgb, var(--tone-danger) 9%, var(--surface-card)); }
 .wazuh-json { max-height: 50vh; overflow: auto; padding: .75rem; border-radius: var(--radius-sm); background: var(--surface-ground); font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .in-produtos__linha { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .in-produtos__rotulo { font-size: .8rem; }

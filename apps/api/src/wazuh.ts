@@ -2,6 +2,7 @@ import https from 'node:https';
 import type { FastifyInstance } from 'fastify';
 import { AmbienteFiltroSchema, ambienteDoAtivo, type AmbienteFiltro } from '@seginfo/shared';
 import { z } from 'zod';
+import { wazuhIndexadorFaltando, wazuhResumo, wazuhTendencia } from './wazuhIndexador.js';
 
 const VARIAVEIS = ['WAZUH_API_URL', 'WAZUH_API_USERNAME', 'WAZUH_API_PASSWORD'] as const;
 const ERROS_CERT = ['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'ERR_TLS_CERT_ALTNAME_INVALID'];
@@ -139,10 +140,46 @@ async function statusWazuh(ambiente: AmbienteFiltro) {
   }
 }
 
+/** Janela em horas, nível mínimo da regra (1 a 15) e ambiente, comuns ao resumo e à tendência. */
+const JanelaIndexadorQuery = z.object({
+  horas: z.coerce.number().int().min(1).max(720).default(24),
+  nivelMinimo: z.coerce.number().int().min(1).max(15).default(3),
+  ambiente: AmbienteFiltroSchema,
+});
+
 export async function registerWazuhRoutes(app: FastifyInstance) {
   app.get('/api/wazuh/status', async (req, reply) => {
     const q = z.object({ ambiente: AmbienteFiltroSchema }).safeParse(req.query);
     if (!q.success) return reply.code(400).send({ error: 'Ambiente inválido.' });
     return statusWazuh(q.data.ambiente);
+  });
+
+  // Totais e top regras/agentes do indexador (todos os alertas da janela, não só os encaminhados ao Radar).
+  app.get('/api/wazuh/resumo', async (req, reply) => {
+    const q = JanelaIndexadorQuery.safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: 'Parâmetros inválidos: use horas (1 a 720), nivelMinimo (1 a 15) e um ambiente válido.' });
+    const vazio = { total: 0, principaisRegras: [], principaisAgentes: [] };
+    const faltando = wazuhIndexadorFaltando();
+    if (faltando.length) return { configurado: false, faltando, ...vazio };
+    // agente sem ambiente não existe no Wazuh: o nome diz se é produção (prod-*) ou laboratório
+    if (q.data.ambiente === 'nao_classificado') return { configurado: true, ...vazio };
+    try {
+      return { configurado: true, ...(await wazuhResumo(q.data.horas, q.data.nivelMinimo, q.data.ambiente)) };
+    } catch (e) {
+      return { configurado: true, erro: erroTexto(e), ...vazio };
+    }
+  });
+
+  // Alertas por hora (até 48 h) ou por dia: { intervalos: [{ inicio, total }] }. Sem indexador: lista vazia.
+  app.get('/api/wazuh/tendencia', async (req, reply) => {
+    const q = JanelaIndexadorQuery.safeParse(req.query);
+    if (!q.success) return reply.code(400).send({ error: 'Parâmetros inválidos: use horas (1 a 720), nivelMinimo (1 a 15) e um ambiente válido.' });
+    if (wazuhIndexadorFaltando().length) return { configurado: false, intervalos: [] };
+    if (q.data.ambiente === 'nao_classificado') return { configurado: true, intervalos: [] };
+    try {
+      return { configurado: true, intervalos: await wazuhTendencia(q.data.horas, q.data.nivelMinimo, q.data.ambiente) };
+    } catch (e) {
+      return { configurado: true, erro: erroTexto(e), intervalos: [] };
+    }
   });
 }
