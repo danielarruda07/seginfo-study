@@ -557,7 +557,7 @@ def de_producao(a, regra, d):
             'servico': clip(system.get('channel') or a.get('location'), 32), 'detalhes': det}
 
 
-# Alertas do monitoramento da AWS da Ether (regras proprias no manager). O agente e o 000 (o manager),
+# Alertas do monitoramento da AWS de producao (regras proprias no manager). O agente e o 000 (o manager),
 # por isso ambiente_alerta() os trataria como nao classificados; o evento, porem, e de producao.
 GRUPOS_MONITOR_AWS = {'waf_block': 'AWS WAF', 'cognito_faixas': 'Cognito (login por IP)', 'cognito_tenant': 'Cognito (risco de login)'}
 # So estes campos seguem para o Radar: nada de e-mail, sub de usuario, cidade ou corpo de requisicao.
