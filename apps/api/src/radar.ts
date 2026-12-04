@@ -302,16 +302,18 @@ const EventosQuery = z.object({
     limit: z.coerce.number().int().min(1).max(100).default(25),
     ordem: z.enum(['ocorridoEm', 'nivel', 'regra', 'sensor']).default('ocorridoEm'),
     direcao: z.enum(['asc', 'desc']).default('desc'),
+    nivelMinimo: z.coerce.number().int().min(1).max(15).default(3),
   });
   app.get('/api/wazuh/alertas', async (req, reply) => {
     const parsed = WazuhAlertQuery.safeParse(req.query);
     if (!parsed.success) return reply.status(400).send({ error: 'parâmetros inválidos' });
-    const { dias, ambiente, q: texto, page, limit, ordem, direcao } = parsed.data;
+    const { dias, ambiente, q: texto, page, limit, ordem, direcao, nivelMinimo } = parsed.data;
     const colunaOrdem = ORDENS_WAZUH[ordem];
     const sentido = direcao === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const desde = new Date(Date.now() - dias * 86_400_000);
     const where = Prisma.sql`"usuarioId" = ${uid(req)} AND "ocorridoEm" >= ${desde}
       AND "detalhes" ? 'sensor' AND "detalhes" ? 'regra'
+      AND COALESCE(${ORDENS_WAZUH.nivel}, 0) >= ${nivelMinimo}
       ${ambiente === 'todos' ? Prisma.empty : Prisma.sql`AND "ambiente" = ${ambiente}`}
       ${texto ? Prisma.sql`AND ("detalhes"->>'sensor' ILIKE ${`%${texto}%`} OR "detalhes"->>'regra' ILIKE ${`%${texto}%`} OR "detalhes"->>'descricao' ILIKE ${`%${texto}%`} OR "alvo" ILIKE ${`%${texto}%`})` : Prisma.empty}`;
     const [totais, rows] = await Promise.all([

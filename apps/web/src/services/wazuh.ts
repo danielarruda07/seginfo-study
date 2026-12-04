@@ -17,6 +17,23 @@ export interface WazuhAlert {
   ambiente: string;
 }
 
+/** Contagem de um valor (regra ou agente) no indexador. */
+export interface WazuhContagem { valor: string; total: number }
+/** Totais e top regras/agentes do indexador; `configurado: false` esconde o painel. */
+export interface WazuhResumo {
+  configurado: boolean; faltando?: string[]; erro?: string;
+  total: number; principaisRegras: WazuhContagem[]; principaisAgentes: WazuhContagem[];
+}
+export interface WazuhIntervalo { inicio: string; total: number }
+export interface WazuhTendencia { configurado: boolean; erro?: string; intervalos: WazuhIntervalo[] }
+
+/** Nível mínimo da regra para os filtros da tela. */
+export const NIVEL_PADRAO = 3;
+
 export const getWazuhStatus = (ambiente: AmbienteFiltro = 'todos') => http.get<WazuhStatus>('/wazuh/status', { params: { ambiente } }).then((r) => r.data);
-export const getWazuhAlerts = (params: { dias: number; q?: string; page: number; limit: number; ambiente?: AmbienteFiltro; ordem?: string; direcao?: 'asc' | 'desc' }) =>
+export const getWazuhAlerts = (params: { dias: number; q?: string; page: number; limit: number; ambiente?: AmbienteFiltro; ordem?: string; direcao?: 'asc' | 'desc'; nivelMinimo?: number }) =>
   http.get<{ total: number; page: number; limit: number; dias: number; items: WazuhAlert[] }>('/wazuh/alertas', { params }).then((r) => r.data);
+export const getWazuhResumo = (params: { horas: number; nivelMinimo: number; ambiente?: AmbienteFiltro }) =>
+  http.get<WazuhResumo>('/wazuh/resumo', { params }).then((r) => r.data);
+export const getWazuhTendencia = (params: { horas: number; nivelMinimo: number; ambiente?: AmbienteFiltro }) =>
+  http.get<WazuhTendencia>('/wazuh/tendencia', { params }).then((r) => r.data);
