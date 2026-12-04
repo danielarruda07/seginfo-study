@@ -477,6 +477,7 @@ export * from './linkedinPipeline';
 export * from './linkedinPerfil';
 export * from './linkedinEstilo';
 export * from './linkedinVisual';
+export * from './mascara';
 export * from './agentes';
 export * from './versao';
 export * from './relatorioHtml';
