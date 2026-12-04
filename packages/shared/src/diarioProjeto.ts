@@ -26,6 +26,20 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-04-wazuh-painel-legivel',
+    data: '2026-12-04',
+    titulo: 'Alerta que se le: o painel do Wazuh deixou de ser uma parede de JSON',
+    descricao:
+      'No Discover do indexador, centenas de alertas de nivel alto apareciam como JSON bruto, e ninguem le assim. ' +
+      'O painel agora filtra por nivel, mostra os alertas por hora ou por dia, lista as regras e os agentes que mais ' +
+      'dispararam e pinta de vermelho as linhas de nivel 12 ou mais. Os graficos sao CSS puro, sem biblioteca, e o ' +
+      'numero fica ao lado de cada barra: a barra ajuda a comparar, o dado e o numero. Licao: o dado ja existia no ' +
+      'indexador, faltava so um recorte que uma pessoa consiga ler. Achado de quebra: um teste que ja falhava na main ' +
+      'acusava a propria documentacao por citar o endereco de metadados da nuvem como numero de IP.',
+    categoria: 'funcionalidade',
+    tags: ['wazuh', 'siem', 'visibilidade', 'indexador'],
+  },
+  {
     id: 'proj-2026-12-04-como-executar-na-tela',
     data: '2026-12-04',
     titulo: 'Passo a passo dentro da tela de testes',
@@ -49,7 +63,7 @@ export const DIARIO_PROJETO: EntradaDiario[] = [
       'Webhook e uma porta que muita gente esquece de trancar, dos dois lados. A tela nova testa os dois. ' +
       'Na SAIDA (o que a app dispara), um analisador local le a URL de destino, os cabecalhos e o corpo e ' +
       'aponta os erros classicos: segredo na query string (vaza em log de proxy), destino apontando para ' +
-      'IP interno ou para o 169.254.169.254 da nuvem (SSRF se o destino for configuravel), HTTP sem TLS, ' +
+      'IP interno ou para o endereco de metadados da nuvem (SSRF se o destino for configuravel), HTTP sem TLS, ' +
       'falta de assinatura HMAC e dado sensivel viajando no corpo. Nada disso faz requisicao — e so leitura ' +
       'do que voce colou. Na ENTRADA (o que a app recebe), os testes sao ativos: mandam o evento sem ' +
       'assinatura, com assinatura errada e repetido (replay); se o receptor engole, a verificacao nao esta ' +
