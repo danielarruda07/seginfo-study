@@ -5,6 +5,7 @@ import { Column } from 'primereact/column';
 import { Dropdown } from 'primereact/dropdown';
 import { InputText } from 'primereact/inputtext';
 import { Message } from 'primereact/message';
+import { SelectButton } from 'primereact/selectbutton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { AmbienteSelector } from '@/components/ui/AmbienteSelector';
 import { useAmbiente, rotuloAmbiente } from '@/services/ambiente';
@@ -13,12 +14,22 @@ import { DetailFields } from '@/components/ui/Detail';
 import { ClickCard } from '@/components/ui/ClickCard';
 import { Kpi, Pill, StatusStrip } from '@/components/InfraKit';
 import { useDrawerSelection } from '@/hooks/useDrawerSelection';
-import { getWazuhAlerts, getWazuhStatus, type WazuhAlert } from '@/services/wazuh';
+import { getWazuhAlerts, getWazuhResumo, getWazuhStatus, getWazuhTendencia, NIVEL_PADRAO, type WazuhAlert } from '@/services/wazuh';
+import { BarrasHorizontais, LinhaDoTempo } from '@/components/WazuhGraficos';
 import { useDebounce } from '@/hooks/useDebounce';
 import '@/styles/telas/inteligencia.css';
 
 const PAGE_SIZE = 20;
 const DIAS = [1, 7, 30].map((value) => ({ value, label: value === 1 ? '24 horas' : `${value} dias` }));
+const NIVEIS = [
+  { value: NIVEL_PADRAO, label: `Todos (${NIVEL_PADRAO}+)` },
+  { value: 7, label: 'Médio (7+)' },
+  { value: 10, label: 'Alto (10+)' },
+  { value: 12, label: 'Crítico (12+)' },
+];
+/** Alertas deste nível em diante ganham destaque vermelho na tabela. */
+const NIVEL_CRITICO = 12;
+const ehCritico = (a: WazuhAlert) => Number(a.detalhes.nivel) >= NIVEL_CRITICO;
 const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 const campo = (v: unknown) => typeof v === 'string' || typeof v === 'number' ? String(v) : '—';
 
@@ -29,6 +40,7 @@ const toneDoAgente = (status?: string | null): 'ok' | 'danger' | 'warning' => (s
 export function Wazuh() {
   const [ambiente, setAmbiente] = useAmbiente();
   const [dias, setDias] = useState(7);
+  const [nivelMinimo, setNivelMinimo] = useState(NIVEL_PADRAO);
   const [buscaRaw, setBuscaRaw] = useState('');
   const [page, setPage] = useState(0);
   const [ordem, setOrdem] = useState<{ campo: string; direcao: 'asc' | 'desc' }>({ campo: 'ocorridoEm', direcao: 'desc' });
@@ -36,10 +48,24 @@ export function Wazuh() {
   const busca = useDebounce(buscaRaw, 300);
   const status = useQuery({ queryKey: ['wazuh', 'status', ambiente], queryFn: () => getWazuhStatus(ambiente), refetchInterval: 60_000, retry: false });
   const alertas = useQuery({
-    queryKey: ['wazuh', 'alertas', dias, busca, page, ambiente, ordem],
-    queryFn: () => getWazuhAlerts({ dias, q: busca || undefined, page, limit: PAGE_SIZE, ambiente, ordem: ordem.campo, direcao: ordem.direcao }),
+    queryKey: ['wazuh', 'alertas', dias, busca, page, ambiente, ordem, nivelMinimo],
+    queryFn: () => getWazuhAlerts({ dias, q: busca || undefined, page, limit: PAGE_SIZE, ambiente, ordem: ordem.campo, direcao: ordem.direcao, nivelMinimo }),
     refetchInterval: 60_000, retry: false,
   });
+  // Painel do indexador: mesma janela e nível da tabela. Sem indexador configurado, o painel não aparece.
+  const horas = dias * 24;
+  const resumo = useQuery({
+    queryKey: ['wazuh', 'resumo', horas, nivelMinimo, ambiente],
+    queryFn: () => getWazuhResumo({ horas, nivelMinimo, ambiente }),
+    refetchInterval: 60_000, retry: false,
+  });
+  const tendencia = useQuery({
+    queryKey: ['wazuh', 'tendencia', horas, nivelMinimo, ambiente],
+    queryFn: () => getWazuhTendencia({ horas, nivelMinimo, ambiente }),
+    refetchInterval: 60_000, retry: false,
+  });
+  const indexadorConfigurado = Boolean(resumo.data?.configurado || tendencia.data?.configurado);
+  const erroIndexador = resumo.data?.erro ?? tendencia.data?.erro ?? (resumo.isError || tendencia.isError ? 'Não foi possível consultar o indexador do Wazuh.' : null);
   const sel = useDrawerSelection(alertas.data?.items ?? []);
   const s = status.data;
   const agentesFiltrados = useMemo(() => (s?.agentes?.items ?? []).filter((a) => filtroAgente === 'todos' || a.status === filtroAgente), [s, filtroAgente]);
@@ -91,6 +117,33 @@ export function Wazuh() {
         <Kpi label="Alertas encaminhados" value={alertas.data?.total ?? '—'} icon="pi-bell" hint={`últimos ${dias} dia(s)`} onClick={() => rolarPara('wazuh-alertas')} />
       </div>
 
+      {indexadorConfigurado && (
+        <section className="iv-card iv-mt" aria-labelledby="wazuh-painel-titulo">
+          <div className="iv-row iv-wrap" style={{ justifyContent: 'space-between' }}>
+            <h3 id="wazuh-painel-titulo" style={{ margin: 0 }}>Visão do indexador</h3>
+            <span className="iv-muted">
+              Todos os alertas do SIEM com nível {nivelMinimo}+ · {(resumo.data?.total ?? 0).toLocaleString('pt-BR')} nos últimos {dias === 1 ? '24 horas' : `${dias} dias`}
+            </span>
+          </div>
+          {erroIndexador && <Message severity="warn" text={erroIndexador} />}
+          <div className="wazuh-painel iv-mt">
+            <div className="wazuh-painel__largo">
+              <h4>Alertas por {horas > 48 ? 'dia' : 'hora'}</h4>
+              <LinhaDoTempo intervalos={tendencia.data?.intervalos ?? []} porDia={horas > 48} />
+            </div>
+            <div>
+              <h4>Regras que mais dispararam</h4>
+              <BarrasHorizontais itens={(resumo.data?.principaisRegras ?? []).slice(0, 5)} vazio="Nenhuma regra disparou neste período." />
+            </div>
+            <div>
+              <h4>Agentes com mais alertas</h4>
+              <BarrasHorizontais itens={(resumo.data?.principaisAgentes ?? []).slice(0, 3)} vazio="Nenhum agente com alertas neste período." />
+            </div>
+          </div>
+          <p className="in-muted-p">Os números vêm direto do indexador e podem ser maiores que os da tabela abaixo, que mostra só o recorte encaminhado ao Radar.</p>
+        </section>
+      )}
+
       {s?.agentes?.items && s.agentes.items.length > 0 && (
         <section className="iv-card iv-mt" aria-labelledby="wazuh-agentes">
           <div className="iv-row iv-wrap" style={{ justifyContent: 'space-between' }}>
@@ -138,6 +191,8 @@ export function Wazuh() {
           <div><h3 id="wazuh-alertas-titulo" style={{ margin: 0 }}>Alertas encaminhados</h3>
             <p className="iv-muted" style={{ margin: '.25rem 0 0' }}>Recorte normalizado pelo forwarder a partir de regras do Wazuh; não é o arquivo bruto nem todos os eventos do SIEM.</p></div>
           <div className="iv-row iv-wrap">
+            <SelectButton value={nivelMinimo} options={NIVEIS} allowEmpty={false} aria-label="Nível mínimo da regra"
+              onChange={(e) => { if (e.value) { setNivelMinimo(e.value); setPage(0); sel.close(); } }} />
             <Dropdown value={dias} options={DIAS} onChange={(e) => { setDias(e.value); setPage(0); }} aria-label="Período dos alertas" />
             <InputText value={buscaRaw} onChange={(e) => { setBuscaRaw(e.target.value); setPage(0); }} placeholder="Buscar regra, agente ou alvo" aria-label="Buscar alertas Wazuh" />
           </div>
@@ -148,6 +203,7 @@ export function Wazuh() {
           className="iv-ordenavel" sortMode="single" sortField={ordem.campo} sortOrder={ordem.direcao === 'asc' ? 1 : -1}
           onSort={(e) => { setOrdem({ campo: String(e.sortField), direcao: e.sortOrder === 1 ? 'asc' : 'desc' }); setPage(0); }}
           selectionMode="single" onSelectionChange={(e) => sel.open((e.value as WazuhAlert).id)}
+          rowClassName={(a: WazuhAlert) => (ehCritico(a) ? 'wazuh-linha-critica' : '')}
           emptyMessage="Nenhum alerta encaminhado nesse período." rowHover>
           <Column field="ocorridoEm" header="Quando" sortable sortField="ocorridoEm" body={(a: WazuhAlert) => hora(a.ocorridoEm)} />
           <Column header="Nível" sortable sortField="nivel" body={(a: WazuhAlert) => <Pill label={campo(a.detalhes.nivel)} tone={Number(a.detalhes.nivel) >= 10 ? 'danger' : Number(a.detalhes.nivel) >= 7 ? 'warning' : undefined} />} />

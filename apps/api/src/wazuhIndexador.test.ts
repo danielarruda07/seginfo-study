@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { agruparPorTecnica, consultaPorTecnica, rotaDoIndexador, tecnicaMae } from './wazuhIndexador.js';
+import {
+  agruparPorTecnica, consultaDeAlertas, consultaDeTendencia, consultaPorTecnica, intervaloDaTendencia, intervalosDaResposta, rotaDoIndexador, tecnicaMae,
+} from './wazuhIndexador.js';
 
 describe('rota até o indexador', () => {
   it('direto na 9200 por padrão', () => {
@@ -63,5 +65,72 @@ describe('alertas do Wazuh por técnica ATT&CK', () => {
 
   it('resposta sem agregações vira lista vazia', () => {
     expect(agruparPorTecnica({})).toEqual([]);
+  });
+});
+
+describe('alertas do Wazuh: nível e ambiente', () => {
+  it('filtra pelo nível mínimo e devolve só os agregados quando limite é 0', () => {
+    const c = consultaDeAlertas({ horas: 24, nivelMinimo: 12, limite: 0 }) as { size: number; query: { bool: { filter: unknown[] } }; aggs: Record<string, unknown> };
+    expect(c.size).toBe(0);
+    expect(JSON.stringify(c.query.bool.filter)).toContain('"rule.level":{"gte":12}');
+    expect(Object.keys(c.aggs)).toEqual(['por_regra', 'por_agente']);
+  });
+
+  it('produção filtra por prefixo prod-; laboratório exclui; todos não filtra', () => {
+    const prod = JSON.stringify(consultaDeAlertas({ horas: 24, nivelMinimo: 3, limite: 0, ambiente: 'producao' }));
+    const lab = consultaDeAlertas({ horas: 24, nivelMinimo: 3, limite: 0, ambiente: 'laboratorio' }) as { query: { bool: { must_not?: unknown[] } } };
+    const todos = consultaDeAlertas({ horas: 24, nivelMinimo: 3, limite: 0 }) as { query: { bool: { must_not?: unknown[] } } };
+    expect(prod).toContain('"prefix":{"agent.name":"prod-"}');
+    expect(JSON.stringify(lab.query.bool.must_not)).toContain('prod-');
+    expect(todos.query.bool.must_not).toBeUndefined();
+  });
+});
+
+describe('tendência de alertas por intervalo', () => {
+  const AGORA = Date.UTC(2026, 10, 15, 12, 0, 0);
+
+  it('até 48 h é por hora; acima disso, por dia', () => {
+    expect(intervaloDaTendencia(24)).toBe('1h');
+    expect(intervaloDaTendencia(48)).toBe('1h');
+    expect(intervaloDaTendencia(168)).toBe('1d');
+    expect(intervaloDaTendencia(720)).toBe('1d');
+  });
+
+  it('monta date_histogram com intervalos vazios preenchidos e sem documentos', () => {
+    const c = consultaDeTendencia(24, 7, 'todos', AGORA) as {
+      size: number;
+      query: { bool: { filter: unknown[] } };
+      aggs: { por_intervalo: { date_histogram: { fixed_interval: string; min_doc_count: number; extended_bounds: { min: number; max: number } } } };
+    };
+    expect(c.size).toBe(0);
+    const h = c.aggs.por_intervalo.date_histogram;
+    expect(h.fixed_interval).toBe('1h');
+    expect(h.min_doc_count).toBe(0);
+    expect(h.extended_bounds).toEqual({ min: AGORA - 24 * 3_600_000, max: AGORA });
+    expect(JSON.stringify(c.query.bool.filter)).toContain('"rule.level":{"gte":7}');
+  });
+
+  it('respeita o ambiente', () => {
+    expect(JSON.stringify(consultaDeTendencia(24, 3, 'producao', AGORA))).toContain('"prefix":{"agent.name":"prod-"}');
+    const lab = consultaDeTendencia(24, 3, 'laboratorio', AGORA) as { query: { bool: { must_not?: unknown[] } } };
+    expect(JSON.stringify(lab.query.bool.must_not)).toContain('prod-');
+  });
+
+  it('converte a chave em milissegundos para ISO e mantém intervalos com zero', () => {
+    const r = intervalosDaResposta({
+      aggregations: { por_intervalo: { buckets: [
+        { key: Date.UTC(2026, 10, 15, 10), doc_count: 14 },
+        { key: Date.UTC(2026, 10, 15, 11), doc_count: 0 },
+        { key: 'sem-data', doc_count: 9 },
+      ] } },
+    });
+    expect(r).toEqual([
+      { inicio: '2026-11-15T10:00:00.000Z', total: 14 },
+      { inicio: '2026-11-15T11:00:00.000Z', total: 0 },
+    ]);
+  });
+
+  it('resposta sem agregação vira lista vazia', () => {
+    expect(intervalosDaResposta({})).toEqual([]);
   });
 });
