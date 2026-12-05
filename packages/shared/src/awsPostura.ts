@@ -48,6 +48,13 @@ export const ORDEM_SEVERIDADE: Record<SeveridadeAws, number> = { critica: 0, alt
 const PORTAS_SENSIVEIS: Record<number, string> = {
   22: 'SSH', 3389: 'RDP', 445: 'SMB', 1433: 'SQL Server', 3306: 'MySQL', 5432: 'PostgreSQL', 6379: 'Redis', 27017: 'MongoDB', 9200: 'Elasticsearch', 5900: 'VNC',
 };
+/** Grupo gerenciado -> espaço de nomes dos rótulos que ele cria (awswaf:managed:aws:<espaço>:...). */
+const ROTULO_DO_GRUPO: Record<string, string> = {
+  AWSManagedRulesCommonRuleSet: 'core-rule-set', AWSManagedRulesSQLiRuleSet: 'sql-database', AWSManagedRulesKnownBadInputsRuleSet: 'known-bad-inputs',
+  AWSManagedRulesAmazonIpReputationList: 'amazon-ip-list', AWSManagedRulesAnonymousIpList: 'anonymous-ip-list', AWSManagedRulesPHPRuleSet: 'php-app',
+  AWSManagedRulesWordPressRuleSet: 'wordpress-app', AWSManagedRulesLinuxRuleSet: 'linux-os', AWSManagedRulesUnixRuleSet: 'posix-os',
+  AWSManagedRulesWindowsRuleSet: 'windows-os', AWSManagedRulesBotControlRuleSet: 'bot-control',
+};
 const NOME_DE_SEGREDO = /(secret|passw(or)?d|passwd|token|api[_-]?key|private[_-]?key|credential)/i;
 const LOG_DE_SEGURANCA = /(apprunner|cognito|waf|cloudtrail|audit|rds|api-?gateway|lambda)/i;
 
@@ -110,6 +117,19 @@ function analisarWaf(c: ColetaBruta): AchadoAws[] {
       const antes = bloqueios.filter((b) => Number(b.Priority) > Number(r.Priority));
       if (cab.length) out.push({ id: `waf-bypass-${str(acl.Name)}-${str(r.Name)}`, severidade: 'critica', area: 'waf', recurso: nome, titulo: 'Regra Allow por cabeçalho pula o WAF inteiro', evidencia: `regra "${str(r.Name)}" (prioridade ${r.Priority}) permite por cabeçalho "${str(obj(obj(cab[0].FieldToMatch).SingleHeader).Name)}" e antecede ${antes.length} regra(s) de bloqueio`, correcao: 'Remover o bypass ou restringir também por IP de origem do CI; rotacionar o valor do cabeçalho.' });
       else if (antes.length) out.push({ id: `waf-allow-antes-${str(acl.Name)}-${str(r.Name)}`, severidade: 'alta', area: 'waf', recurso: nome, titulo: 'Regra Allow avaliada antes de regras de bloqueio', evidencia: `"${str(r.Name)}" (prioridade ${r.Priority}) encerra a avaliação e as ${antes.length} regra(s) seguinte(s) nunca rodam para esse tráfego`, correcao: 'Reordenar: regras de bloqueio primeiro, Allow específico depois.' });
+    }
+    // Regra que lê um RÓTULO de grupo gerenciado só funciona se o grupo rodar ANTES dela (menor prioridade).
+    const produtores = new Map<string, number>();
+    for (const r of regras) for (const g of acharStatements(r.Statement, 'ManagedRuleGroupStatement')) { const ns = ROTULO_DO_GRUPO[str(g.Name)]; if (ns) produtores.set(ns, Number(r.Priority)); }
+    for (const r of regras) {
+      for (const l of acharStatements(r.Statement, 'LabelMatchStatement')) {
+        const ns = /^awswaf:managed:aws:([a-z0-9-]+):/.exec(str(l.Key))?.[1];
+        const prioDoGrupo = ns ? produtores.get(ns) : undefined;
+        if (ns && prioDoGrupo !== undefined && prioDoGrupo > Number(r.Priority)) {
+          out.push({ id: `waf-rotulo-antes-${str(acl.Name)}-${str(r.Name)}`, severidade: 'alta', area: 'waf', recurso: nome, titulo: 'Regra lê um rótulo que só é criado depois dela: nunca dispara', evidencia: `"${str(r.Name)}" (prioridade ${r.Priority}) casa o rótulo do grupo "${ns}", que roda na prioridade ${prioDoGrupo}`, correcao: 'Colocar a regra DEPOIS do grupo gerenciado (prioridade maior) e testar com uma requisição que deveria ser bloqueada.' });
+          break;
+        }
+      }
     }
     const contando = regras.filter((r) => ['Count', 'ManagedCount'].includes(acao(r))).map((r) => str(r.Name));
     if (contando.length) out.push({ id: `waf-count-${str(acl.Name)}`, severidade: 'media', area: 'waf', recurso: nome, titulo: 'Regras em modo Count (só observam, não bloqueiam)', evidencia: contando.join(', '), correcao: 'Revisar as métricas em Count e promover a Block o que já tem confiança.' });

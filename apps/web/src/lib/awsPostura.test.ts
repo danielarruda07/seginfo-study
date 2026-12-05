@@ -34,6 +34,15 @@ describe('analisarColeta: WAF', () => {
     expect(ids({ wafAcls: [{ escopo: 'REGIONAL', regiao: 'r', acl: boa, logging: { LoggingConfiguration: {} } }] })).toEqual([]);
   });
 
+  it('regra que lê rótulo antes do grupo que o cria nunca dispara', () => {
+    const xss = (prio: number) => ({ Name: 'Block-XSS', Priority: prio, Action: { Block: {} }, Statement: { AndStatement: { Statements: [{ LabelMatchStatement: { Scope: 'LABEL', Key: 'awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body' } }, { NotStatement: { Statement: { ByteMatchStatement: {} } } }] } } });
+    const grupo = (prio: number) => ({ Name: 'Comum', Priority: prio, OverrideAction: { None: {} }, Statement: { ManagedRuleGroupStatement: { Name: 'AWSManagedRulesCommonRuleSet' } } });
+    const taxa = { Name: 'Taxa', Priority: 99, Action: { Block: {} }, Statement: { RateBasedStatement: {} } };
+    const monta = (rs: unknown[]) => [{ escopo: 'REGIONAL', regiao: 'r', acl: { WebACL: { Name: 'A', Rules: [...rs, taxa] } }, logging: {} }];
+    expect(ids({ wafAcls: monta([xss(3), grupo(7)]) })).toContain('waf-rotulo-antes-A-Block-XSS'); // ordem errada
+    expect(ids({ wafAcls: monta([grupo(2), xss(3)]) })).toEqual([]); // ordem certa
+  });
+
   it('distribuição sem WAF', () => {
     const r = ids({ cloudfront: { DistributionList: { Items: [{ Id: 'E1', DomainName: 'a.example', WebACLId: '' }, { Id: 'E2', DomainName: 'b.example', WebACLId: 'arn:x' }] } } });
     expect(r).toEqual(['waf-sem-E1']);
