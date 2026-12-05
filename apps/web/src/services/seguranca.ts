@@ -1,5 +1,5 @@
 import { http } from './http';
-import { mascararAchado, mascararContaAws, type ConsolidadoIn, type ResumoTarefas, type SeveridadeAws, type StatusTarefa, type TipoTarefa } from '@seginfo/shared';
+import { mascararAchado, mascararContaAws, type Atividade, type ConsolidadoIn, type ResumoTarefas, type SeveridadeAws, type StatusTarefa, type TipoTarefa } from '@seginfo/shared';
 
 /** Espelho de apps/api/src/seguranca.ts. */
 export interface Tarefa {
@@ -29,6 +29,29 @@ export const criarDocumento = (p: DocumentoIn) => http.post<{ id: string }>('/do
 export const salvarDocumento = (id: string, p: DocumentoIn) => http.put(`/documentos/${encodeURIComponent(id)}`, p).then(() => undefined);
 export const apagarDocumento = (id: string) => http.delete(`/documentos/${encodeURIComponent(id)}`).then(() => undefined);
 export const importarConsolidado = (p: ConsolidadoIn) => http.post<ResultadoImportacao>('/seguranca/importar', p).then((r) => r.data);
+
+export interface AtividadeLinha extends Atividade { id: string; alvoId: string | null }
+export interface Historico { atividades: AtividadeLinha[]; ultimoBackup: string | null }
+export const listarAtividades = (f: { desde?: string; ate?: string; alvo?: Atividade['alvo']; limite?: number } = {}) =>
+  http.get<Historico>('/seguranca/atividades', { params: f }).then((r) => r.data);
+
+/** Baixa o backup cifrado do módulo (o servidor não consegue abrir; só a sua chave privada). */
+export async function baixarBackupModulo(): Promise<{ nome: string; bytes: number }> {
+  const r = await http.get<Blob>('/seguranca/backup', { responseType: 'blob' });
+  const disp = String(r.headers['content-disposition'] ?? '');
+  const nome = /filename="([^"]+)"/.exec(disp)?.[1] ?? 'seginfo-achados.sgb';
+  const url = URL.createObjectURL(r.data);
+  const a = document.createElement('a');
+  a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return { nome, bytes: r.data.size };
+}
+
+/** Aceita o consolidado puro ou o backup decifrado do módulo (que traz o consolidado dentro). Pura. */
+export function extrairConsolidado(json: unknown): unknown {
+  const o = json && typeof json === 'object' ? (json as Record<string, unknown>) : null;
+  return o && o.formato === 'seginfo-achados-v1' && o.consolidado ? o.consolidado : json;
+}
 
 // ---------------------------------------------------------------- Markdown leve (sem HTML cru)
 

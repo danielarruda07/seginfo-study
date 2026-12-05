@@ -50,6 +50,7 @@ model Usuario {
   varredurasAchados VarreduraAchados[]
   tarefasSeguranca TarefaSeguranca[]
   documentosSeguranca DocumentoSeguranca[]
+  atividadesSeguranca AtividadeSeguranca[]
 }
 
 // Biblioteca permanente, independente da retenção do Radar e do reset dos alvos.
@@ -814,4 +815,21 @@ model DocumentoSeguranca {
 
   @@unique([usuarioId, titulo])
   @@index([usuarioId, tipo])
+}
+
+/// Histórico do módulo de achados: cada mudança de achado, tarefa, documento, importação, varredura e backup.
+model AtividadeSeguranca {
+  id        String   @id @default(cuid())
+  usuarioId String
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  quando    DateTime @default(now())
+  alvo      String   // achado | tarefa | documento | importacao | varredura | backup
+  alvoId    String?
+  titulo    String
+  acao      String
+  de        String?
+  para      String?
+  detalhe   String?
+
+  @@index([usuarioId, quando])
 }

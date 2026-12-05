@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { AtaqueFonte, AmbienteFiltroSchema, type AmbienteFiltro } from '@seginfo/shared';
+import { AtaqueFonte, AmbienteFiltroSchema, CATEGORIAS_ALERTA, categoriaAlertaPorId, categoriaDoAlerta, type AmbienteFiltro } from '@seginfo/shared';
 import { prisma } from './db.js';
 import type { AuthedRequest } from './auth.js';
 import { isIP } from 'node:net';
@@ -303,11 +303,41 @@ const EventosQuery = z.object({
     ordem: z.enum(['ocorridoEm', 'nivel', 'regra', 'sensor']).default('ocorridoEm'),
     direcao: z.enum(['asc', 'desc']).default('desc'),
     nivelMinimo: z.coerce.number().int().min(1).max(15).default(3),
+    /** Filtra por categoria (ver CATEGORIAS_ALERTA). A categoria sai da regra e da descrição, então o filtro roda depois da consulta, com teto. */
+    categoria: z.string().max(40).refine((v) => !!categoriaAlertaPorId(v), 'categoria desconhecida').optional(),
   });
+  const TETO_CATEGORIA = 5000;
+
+  /** Resumo dos alertas recebidos do Wazuh por categoria, para o Meu dia e a tela do Wazuh. */
+  const CategoriasQuery = z.object({ horas: z.coerce.number().int().min(1).max(720).default(24), ambiente: AmbienteFiltroSchema, nivelMinimo: z.coerce.number().int().min(1).max(15).default(3) });
+  app.get('/api/wazuh/categorias', async (req, reply) => {
+    const q = CategoriasQuery.safeParse(req.query);
+    if (!q.success) return reply.status(400).send({ error: 'parâmetros inválidos' });
+    const desde = new Date(Date.now() - q.data.horas * 3_600_000);
+    const rows = await prisma.$queryRaw<{ regra: string | null; descricao: string | null; nivel: number | null; ocorridoEm: Date }[]>`
+      SELECT "detalhes"->>'regra' AS regra, "detalhes"->>'descricao' AS descricao, ${ORDENS_WAZUH.nivel} AS nivel, "ocorridoEm"
+      FROM "AtaqueEvento"
+      WHERE "usuarioId" = ${uid(req)} AND "ocorridoEm" >= ${desde} AND "detalhes" ? 'sensor' AND "detalhes" ? 'regra'
+        AND COALESCE(${ORDENS_WAZUH.nivel}, 0) >= ${q.data.nivelMinimo}
+        ${q.data.ambiente === 'todos' ? Prisma.empty : Prisma.sql`AND "ambiente" = ${q.data.ambiente}`}
+      ORDER BY "ocorridoEm" DESC LIMIT ${TETO_CATEGORIA}`;
+    const porCat = new Map<string, { total: number; nivelMax: number; ultimo: string }>();
+    for (const r of rows) {
+      const c = categoriaDoAlerta(r);
+      const atual = porCat.get(c.id) ?? { total: 0, nivelMax: 0, ultimo: r.ocorridoEm.toISOString() };
+      atual.total++;
+      atual.nivelMax = Math.max(atual.nivelMax, Number(r.nivel ?? 0));
+      porCat.set(c.id, atual);
+    }
+    const categorias = CATEGORIAS_ALERTA.filter((c) => porCat.has(c.id)).map((c) => ({ id: c.id, rotulo: c.rotulo, frente: c.frente, plataforma: c.plataforma, ...porCat.get(c.id)! }))
+      .sort((a, b) => b.nivelMax - a.nivelMax || b.total - a.total);
+    return { horas: q.data.horas, total: rows.length, truncado: rows.length === TETO_CATEGORIA, categorias };
+  });
+
   app.get('/api/wazuh/alertas', async (req, reply) => {
     const parsed = WazuhAlertQuery.safeParse(req.query);
     if (!parsed.success) return reply.status(400).send({ error: 'parâmetros inválidos' });
-    const { dias, ambiente, q: texto, page, limit, ordem, direcao, nivelMinimo } = parsed.data;
+    const { dias, ambiente, q: texto, page, limit, ordem, direcao, nivelMinimo, categoria } = parsed.data;
     const colunaOrdem = ORDENS_WAZUH[ordem];
     const sentido = direcao === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const desde = new Date(Date.now() - dias * 86_400_000);
@@ -316,16 +346,31 @@ const EventosQuery = z.object({
       AND COALESCE(${ORDENS_WAZUH.nivel}, 0) >= ${nivelMinimo}
       ${ambiente === 'todos' ? Prisma.empty : Prisma.sql`AND "ambiente" = ${ambiente}`}
       ${texto ? Prisma.sql`AND ("detalhes"->>'sensor' ILIKE ${`%${texto}%`} OR "detalhes"->>'regra' ILIKE ${`%${texto}%`} OR "detalhes"->>'descricao' ILIKE ${`%${texto}%`} OR "alvo" ILIKE ${`%${texto}%`})` : Prisma.empty}`;
-    const [totais, rows] = await Promise.all([
-      prisma.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total FROM "AtaqueEvento" WHERE ${where}`,
-      prisma.$queryRaw<{
-        id: string; fonte: string; ocorridoEm: Date; ipOrigem: string | null; paisOrigem: string | null;
-        servico: string | null; acao: string; alvo: string | null; detalhes: Prisma.JsonValue; ambiente: string;
-      }[]>`
+    type LinhaAlerta = {
+      id: string; fonte: string; ocorridoEm: Date; ipOrigem: string | null; paisOrigem: string | null;
+      servico: string | null; acao: string; alvo: string | null; detalhes: Prisma.JsonValue; ambiente: string;
+    };
+    const det = (d: Prisma.JsonValue) => (d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>) : {});
+    let totais: { total: bigint }[];
+    let rows: LinhaAlerta[];
+    if (categoria) {
+      // a categoria sai da regra e da descrição: busca a janela inteira (com teto) já ordenada e filtra aqui
+      const todas = await prisma.$queryRaw<LinhaAlerta[]>`
         SELECT "id", "fonte", "ocorridoEm", "ipOrigem", "paisOrigem", "servico", "acao", "alvo", "detalhes", "ambiente"
         FROM "AtaqueEvento" WHERE ${where}
-        ORDER BY ${colunaOrdem} ${sentido}, "ocorridoEm" DESC LIMIT ${limit} OFFSET ${page * limit}`,
-    ]);
+        ORDER BY ${colunaOrdem} ${sentido}, "ocorridoEm" DESC LIMIT ${TETO_CATEGORIA}`;
+      const filtradas = todas.filter((r) => categoriaDoAlerta(det(r.detalhes)).id === categoria);
+      totais = [{ total: BigInt(filtradas.length) }];
+      rows = filtradas.slice(page * limit, page * limit + limit);
+    } else {
+      [totais, rows] = await Promise.all([
+        prisma.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total FROM "AtaqueEvento" WHERE ${where}`,
+        prisma.$queryRaw<LinhaAlerta[]>`
+          SELECT "id", "fonte", "ocorridoEm", "ipOrigem", "paisOrigem", "servico", "acao", "alvo", "detalhes", "ambiente"
+          FROM "AtaqueEvento" WHERE ${where}
+          ORDER BY ${colunaOrdem} ${sentido}, "ocorridoEm" DESC LIMIT ${limit} OFFSET ${page * limit}`,
+      ]);
+    }
     const redigirTexto = (v: string): string => v
       .replace(/(\b(?:password|passwd|senha|token|secret|api[_-]?key|authorization)\b\s*[:=]\s*)([^\s,;]+)/gi, '$1[redigido]')
       .replace(/(https?:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1[credenciais]@')
@@ -343,6 +388,7 @@ const EventosQuery = z.object({
         id: r.id, fonte: r.fonte, ocorridoEm: r.ocorridoEm.toISOString(), ipOrigem: r.ipOrigem,
         paisOrigem: r.paisOrigem, servico: r.servico, acao: r.acao, alvo: r.alvo,
         ambiente: r.ambiente,
+        categoria: categoriaDoAlerta(det(r.detalhes)).id,
         detalhes: redigir(r.detalhes),
       })),
     };

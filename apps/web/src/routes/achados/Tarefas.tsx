@@ -5,9 +5,9 @@ import { Column } from 'primereact/column';
 import { Dropdown } from 'primereact/dropdown';
 import { InputText } from 'primereact/inputtext';
 import { Button } from 'primereact/button';
-import type { SeveridadeAws, StatusTarefa, TipoTarefa } from '@seginfo/shared';
+import { classificar, FRENTES, frenteDaTarefa, ROTULO_FRENTE, type Frente, type SeveridadeAws, type StatusTarefa, type TipoTarefa } from '@seginfo/shared';
 import { EmptyState, Kpi, Pill, StatusStrip } from '@/components/InfraKit';
-import { ROT_SEV } from '@/services/achados';
+import { listarAchados, ROT_SEV } from '@/services/achados';
 import { ROT_STATUS_TAREFA, ROT_TIPO_TAREFA, apagarTarefa, criarTarefa, gerarTarefas, listarTarefas, mudarTarefa, type Tarefa } from '@/services/seguranca';
 
 const TOM_SEV: Record<SeveridadeAws, 'danger' | 'serious' | 'warning' | 'info'> = { critica: 'danger', alta: 'serious', media: 'warning', baixa: 'info' };
@@ -19,6 +19,9 @@ export function Tarefas() {
   const q = useQuery({ queryKey: ['tarefas'], queryFn: listarTarefas, retry: false });
   const [status, setStatus] = useState<string | null>('abertas');
   const [tipo, setTipo] = useState<TipoTarefa | null>(null);
+  const [frente, setFrente] = useState<Frente | null>(null);
+  const achados = useQuery({ queryKey: ['achados'], queryFn: listarAchados, retry: false });
+  const porChave = useMemo(() => new Map((achados.data ?? []).map((a) => [a.chave, classificar(a).frente])), [achados.data]);
   const [novo, setNovo] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const refrescar = () => void qc.invalidateQueries({ queryKey: ['tarefas'] });
@@ -36,8 +39,9 @@ export function Tarefas() {
   const linhas = useMemo(() => (q.data?.tarefas ?? []).filter((t) => {
     if (status === 'abertas' && t.status === 'feita') return false;
     if (status && status !== 'abertas' && t.status !== status) return false;
+    if (frente && frenteDaTarefa(t, porChave) !== frente) return false;
     return !tipo || t.tipo === tipo;
-  }), [q.data, status, tipo]);
+  }), [q.data, status, tipo, frente, porChave]);
   const r = q.data?.resumo;
 
   return (
@@ -61,6 +65,8 @@ export function Tarefas() {
           options={[{ label: 'Em aberto', value: 'abertas' }, ...Object.entries(ROT_STATUS_TAREFA).map(([value, label]) => ({ label, value }))]} />
         <Dropdown value={tipo} onChange={(e) => setTipo(e.value as TipoTarefa | null)} showClear placeholder="Todo tipo" aria-label="Filtrar por tipo"
           options={Object.entries(ROT_TIPO_TAREFA).map(([value, label]) => ({ label, value }))} />
+        <Dropdown value={frente} onChange={(e) => setFrente(e.value as Frente | null)} showClear placeholder="Toda frente" aria-label="Filtrar por frente"
+          options={FRENTES.map((f) => ({ label: ROTULO_FRENTE[f], value: f }))} />
         <InputText value={novo} onChange={(e) => setNovo(e.target.value)} placeholder="Nova tarefa manual…" aria-label="Nova tarefa" style={{ minWidth: '16rem' }}
           onKeyDown={(e) => { if (e.key === 'Enter' && novo.trim()) criar.mutate(); }} />
         <Button icon="pi pi-plus" size="small" aria-label="Adicionar tarefa" disabled={!novo.trim()} onClick={() => criar.mutate()} />
@@ -79,7 +85,8 @@ export function Tarefas() {
               {t.descricao && <pre style={{ whiteSpace: 'pre-wrap', margin: '0.4rem 0 0', fontFamily: 'inherit', fontSize: '0.85rem' }}>{t.descricao}</pre>}
             </details>
           )} />
-          <Column header="Prazo" style={{ width: '8rem' }} body={(t: Tarefa) => {
+          <Column header="Frente" style={{ width: '9rem' }} body={(t: Tarefa) => <Pill tone="info" label={ROTULO_FRENTE[frenteDaTarefa(t, porChave)]} />} />
+        <Column header="Prazo" style={{ width: '8rem' }} body={(t: Tarefa) => {
             const atrasada = t.status !== 'feita' && t.prazo !== null && Date.parse(t.prazo) < Date.now();
             return <span className={atrasada ? 'iv-danger' : undefined}>{dia(t.prazo)}{atrasada ? ' (atrasada)' : ''}</span>;
           }} />

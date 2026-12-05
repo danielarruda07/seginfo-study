@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Fastify from 'fastify';
 
 type Linha = Record<string, any>;
-const mem = vi.hoisted(() => ({ achados: new Map<string, Record<string, any>>(), tarefas: new Map<string, Record<string, any>>(), docs: new Map<string, Record<string, any>>(), n: 0 }));
+const mem = vi.hoisted(() => ({ achados: new Map<string, Record<string, any>>(), tarefas: new Map<string, Record<string, any>>(), docs: new Map<string, Record<string, any>>(), ativ: [] as Record<string, any>[], n: 0 }));
 
 vi.mock('./db.js', () => {
   const id = () => `id${++mem.n}`;
@@ -47,7 +47,8 @@ vi.mock('./db.js', () => {
       if (d) mem.docs.set(d.id, { ...d, ...update }); else { const n = { id: id(), atualizadoEm: new Date(), ...create }; mem.docs.set(n.id, n); }
     },
   };
-  return { prisma: { achadoRemediacao, tarefaSeguranca, documentoSeguranca, $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops) } };
+  const atividadeSeguranca = { create: async ({ data }: any) => { mem.ativ.push(data); return data; } };
+  return { prisma: { achadoRemediacao, tarefaSeguranca, documentoSeguranca, atividadeSeguranca, $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops) } };
 });
 import { registerSegurancaRoutes } from './seguranca.js';
 
@@ -61,7 +62,7 @@ type App = Awaited<ReturnType<typeof montar>>;
 const post = (app: App, url: string, payload: unknown) => app.inject({ method: 'POST', url, payload: payload as object });
 const achado = (id: string, extra: Linha = {}) => ({ id, severidade: 'alta', area: 'WAF', recurso: `r-${id}`, titulo: `T ${id}`, ...extra });
 
-beforeEach(() => { mem.achados.clear(); mem.tarefas.clear(); mem.docs.clear(); mem.n = 0; });
+beforeEach(() => { mem.achados.clear(); mem.tarefas.clear(); mem.docs.clear(); mem.ativ = []; mem.n = 0; });
 
 describe('tarefas', () => {
   it('cria, muda status (feita grava a data), lista com resumo e apaga', async () => {
@@ -78,6 +79,9 @@ describe('tarefas', () => {
     expect(volta.json().concluidoEm).toBeNull();
     expect((await app.inject({ method: 'DELETE', url: `/api/tarefas/${id}` })).statusCode).toBe(200);
     expect((await app.inject({ method: 'DELETE', url: `/api/tarefas/${id}` })).statusCode).toBe(404);
+    // histórico: criada, concluída, voltou para em andamento, apagada
+    expect(mem.ativ.map((a) => a.acao)).toEqual(['criada', 'concluída', 'status', 'apagada']);
+    expect(mem.ativ[1]).toMatchObject({ usuarioId: 'dono', alvo: 'tarefa', titulo: 'Fechar bucket', de: 'a-fazer', para: 'feita' });
     await app.close();
   });
   it('recusa tarefa e alteração inválidas', async () => {

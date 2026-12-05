@@ -488,3 +488,5 @@ export * from './agentes';
 export * from './versao';
 export * from './relatorioHtml';
 export * from './analiseSeguranca';
+export * from './classificacao';
+export * from './relatorioMitigacao';

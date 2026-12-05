@@ -8,6 +8,7 @@ import {
 import type { AuthedRequest } from './auth.js';
 import { prisma } from './db.js';
 import { paraRegistro } from './achados.js';
+import { registrarAtividade } from './atividades.js';
 
 /**
  * Lista de tarefas e base de conhecimento de segurança, ligadas aos achados.
@@ -72,6 +73,7 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
     const t = await prisma.tarefaSeguranca.create({
       data: { usuarioId: uid(req), titulo: b.data.titulo, descricao: b.data.descricao, tipo: b.data.tipo, prioridade: b.data.prioridade, achadoChave: b.data.achadoChave ?? null, responsavel: b.data.responsavel ?? null, prazo: b.data.prazo ? new Date(b.data.prazo) : null },
     });
+    await registrarAtividade(uid(req), { quando: new Date().toISOString(), alvo: 'tarefa', alvoId: t.id, titulo: t.titulo, acao: 'criada', para: t.status }, req.log);
     return reply.code(201).send(publica(t));
   });
 
@@ -92,13 +94,23 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
       },
     });
     const nova = await prisma.tarefaSeguranca.findFirst({ where: { id, usuarioId } });
+    const quando = new Date().toISOString();
+    const base = { quando, alvo: 'tarefa' as const, alvoId: id, titulo: atual.titulo };
+    if (status && status !== atual.status) await registrarAtividade(usuarioId, { ...base, acao: status === 'feita' ? 'concluída' : 'status', de: atual.status, para: status }, req.log);
+    if (b.data.responsavel !== undefined && b.data.responsavel !== atual.responsavel) await registrarAtividade(usuarioId, { ...base, acao: 'responsável', de: atual.responsavel, para: b.data.responsavel }, req.log);
+    if (prazo !== undefined && (prazo ? new Date(prazo).toISOString() : null) !== (atual.prazo ? atual.prazo.toISOString() : null)) {
+      await registrarAtividade(usuarioId, { ...base, acao: 'prazo', de: atual.prazo ? atual.prazo.toISOString().slice(0, 10) : null, para: prazo ? prazo.slice(0, 10) : null }, req.log);
+    }
+    if (resto.titulo && resto.titulo !== atual.titulo) await registrarAtividade(usuarioId, { ...base, acao: 'renomeada', de: atual.titulo, para: resto.titulo }, req.log);
     return publica(nova!);
   });
 
   app.delete('/api/tarefas/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
+    const tarefa = await prisma.tarefaSeguranca.findFirst({ where: { id, usuarioId: uid(req) } });
     const r = await prisma.tarefaSeguranca.deleteMany({ where: { id, usuarioId: uid(req) } });
     if (!r.count) return reply.code(404).send({ error: 'Tarefa não encontrada.' });
+    await registrarAtividade(uid(req), { quando: new Date().toISOString(), alvo: 'tarefa', alvoId: id, titulo: tarefa?.titulo ?? id, acao: 'apagada', de: tarefa?.status ?? null }, req.log);
     return { ok: true };
   });
 
@@ -119,6 +131,7 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
     }
     if (novas.length === 0) return { criadas: 0, jaExistiam: 0 };
     const r = await prisma.tarefaSeguranca.createMany({ data: novas.map((t) => ({ usuarioId, ...dado(t) })), skipDuplicates: true });
+    await registrarAtividade(usuarioId, { quando: new Date().toISOString(), alvo: 'tarefa', titulo: b.data.fonte === 'achados' ? 'Geração a partir dos achados' : 'Geração a partir do playbook', acao: 'geradas', detalhe: `${r.count} criadas, ${novas.length - r.count} já existiam` }, req.log);
     return reply.code(201).send({ criadas: r.count, jaExistiam: novas.length - r.count });
   });
 
@@ -154,6 +167,7 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
     const ja = await prisma.documentoSeguranca.findFirst({ where: { usuarioId, titulo: b.data.titulo } });
     if (ja) return reply.code(409).send({ error: 'Já existe um documento com esse título.' });
     const d = await prisma.documentoSeguranca.create({ data: { usuarioId, ...b.data } });
+    await registrarAtividade(usuarioId, { quando: new Date().toISOString(), alvo: 'documento', alvoId: d.id, titulo: b.data.titulo, acao: 'criado' }, req.log);
     return reply.code(201).send({ id: d.id });
   });
 
@@ -163,13 +177,16 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     const r = await prisma.documentoSeguranca.updateMany({ where: { id, usuarioId: uid(req) }, data: b.data });
     if (!r.count) return reply.code(404).send({ error: 'Documento não encontrado.' });
+    await registrarAtividade(uid(req), { quando: new Date().toISOString(), alvo: 'documento', alvoId: id, titulo: b.data.titulo, acao: 'editado' }, req.log);
     return { ok: true };
   });
 
   app.delete('/api/documentos/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
+    const doc = await prisma.documentoSeguranca.findFirst({ where: { id, usuarioId: uid(req) } });
     const r = await prisma.documentoSeguranca.deleteMany({ where: { id, usuarioId: uid(req) } });
     if (!r.count) return reply.code(404).send({ error: 'Documento não encontrado.' });
+    await registrarAtividade(uid(req), { quando: new Date().toISOString(), alvo: 'documento', alvoId: id, titulo: doc?.titulo ?? id, acao: 'apagado' }, req.log);
     return { ok: true };
   });
 
@@ -236,6 +253,7 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
       r.documentos++;
     }
     req.log.info({ usuarioId, origem: b.data.origem, ...r }, 'seguranca: importação consolidada');
+    await registrarAtividade(usuarioId, { quando: agora.toISOString(), alvo: 'importacao', titulo: `Consolidado: ${b.data.origem}`, acao: 'importado', detalhe: `${r.achados} achados, ${r.tarefas} tarefas, ${r.documentos} documentos` }, req.log);
     return reply.code(201).send(r);
   });
 }

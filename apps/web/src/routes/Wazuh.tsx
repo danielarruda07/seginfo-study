@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { TabView, TabPanel } from 'primereact/tabview';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button } from 'primereact/button';
+import { CATEGORIAS_ALERTA, categoriaAlertaPorId, prioridadeDoNivel, ROTULO_FRENTE } from '@seginfo/shared';
+import { criarTarefa } from '@/services/seguranca';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
 import { Dropdown } from 'primereact/dropdown';
@@ -35,6 +38,9 @@ const ehCritico = (a: WazuhAlert) => Number(a.detalhes.nivel) >= NIVEL_CRITICO;
 const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 const campo = (v: unknown) => typeof v === 'string' || typeof v === 'number' ? String(v) : '—';
 
+const CATEGORIAS = CATEGORIAS_ALERTA.map((c) => ({ value: c.id, label: c.rotulo }));
+const mitreDe = (a: WazuhAlert) => (Array.isArray(a.detalhes.mitre) ? a.detalhes.mitre.map((x) => campo((x as Record<string, unknown>).id)).join(', ') : '—');
+
 const idDoAgente = (a: { id?: string | null; name?: string | null }) => String(a.id ?? a.name ?? '');
 const toneDoAgente = (status?: string | null): 'ok' | 'danger' | 'warning' => (status === 'active' ? 'ok' : status === 'disconnected' ? 'danger' : 'warning');
 
@@ -44,14 +50,17 @@ export function Wazuh() {
   const [nivelMinimo, setNivelMinimo] = useState(NIVEL_PADRAO);
   const [buscaRaw, setBuscaRaw] = useState('');
   const [page, setPage] = useState(0);
+  const [categoria, setCategoria] = useState<string | null>(null);
+  const [tarefaMsg, setTarefaMsg] = useState<string | null>(null);
+  const qc = useQueryClient();
   const [ordem, setOrdem] = useState<{ campo: string; direcao: 'asc' | 'desc' }>({ campo: 'ocorridoEm', direcao: 'desc' });
   const [aba, setAba] = useState(0);
   const [filtroAgente, setFiltroAgente] = useState<'todos' | 'active' | 'disconnected'>('todos');
   const busca = useDebounce(buscaRaw, 300);
   const status = useQuery({ queryKey: ['wazuh', 'status', ambiente], queryFn: () => getWazuhStatus(ambiente), refetchInterval: 60_000, retry: false });
   const alertas = useQuery({
-    queryKey: ['wazuh', 'alertas', dias, busca, page, ambiente, ordem, nivelMinimo],
-    queryFn: () => getWazuhAlerts({ dias, q: busca || undefined, page, limit: PAGE_SIZE, ambiente, ordem: ordem.campo, direcao: ordem.direcao, nivelMinimo }),
+    queryKey: ['wazuh', 'alertas', dias, busca, page, ambiente, ordem, nivelMinimo, categoria],
+    queryFn: () => getWazuhAlerts({ dias, q: busca || undefined, page, limit: PAGE_SIZE, ambiente, ordem: ordem.campo, direcao: ordem.direcao, nivelMinimo, categoria: categoria ?? undefined }),
     refetchInterval: 60_000, retry: false,
   });
   // Painel do indexador: mesma janela e nível da tabela. Sem indexador configurado, o painel não aparece.
@@ -69,6 +78,19 @@ export function Wazuh() {
   const indexadorConfigurado = Boolean(resumo.data?.configurado || tendencia.data?.configurado);
   const erroIndexador = resumo.data?.erro ?? tendencia.data?.erro ?? (resumo.isError || tendencia.isError ? 'Não foi possível consultar o indexador do Wazuh.' : null);
   const sel = useDrawerSelection(alertas.data?.items ?? []);
+  const novaTarefa = useMutation({
+    mutationFn: (a: WazuhAlert) => {
+      const cat = a.categoria ? categoriaAlertaPorId(a.categoria) : undefined;
+      return criarTarefa({
+        titulo: `Investigar alerta: ${campo(a.detalhes.regra)} ${campo(a.detalhes.descricao)}`.slice(0, 200),
+        tipo: 'deteccao-blue', prioridade: prioridadeDoNivel(a.detalhes.nivel),
+        descricao: [`Regra ${campo(a.detalhes.regra)} (nível ${campo(a.detalhes.nivel)})`, `Agente ${campo(a.detalhes.sensor)} · ${rotuloAmbiente(a.ambiente)}`, `Quando ${hora(a.ocorridoEm)}`,
+          `MITRE ${mitreDe(a)}`, `Categoria ${cat?.rotulo ?? '—'} (${cat ? ROTULO_FRENTE[cat.frente] : '—'})`, `Descrição ${campo(a.detalhes.descricao)}`].join('\n'),
+      });
+    },
+    onSuccess: () => { setTarefaMsg('Tarefa criada. Acompanhe em Achados > Tarefas.'); void qc.invalidateQueries({ queryKey: ['tarefas'] }); },
+    onError: () => setTarefaMsg('Não foi possível criar a tarefa.'),
+  });
   const s = status.data;
   const agentesFiltrados = useMemo(() => (s?.agentes?.items ?? []).filter((a) => filtroAgente === 'todos' || a.status === filtroAgente), [s, filtroAgente]);
   const agSel = useDrawerSelection(agentesFiltrados, idDoAgente);
@@ -201,6 +223,7 @@ export function Wazuh() {
             <SelectButton value={nivelMinimo} options={NIVEIS} allowEmpty={false} aria-label="Nível mínimo da regra"
               onChange={(e) => { if (e.value) { setNivelMinimo(e.value); setPage(0); sel.close(); } }} />
             <Dropdown value={dias} options={DIAS} onChange={(e) => { setDias(e.value); setPage(0); }} aria-label="Período dos alertas" />
+            <Dropdown value={categoria} options={CATEGORIAS} onChange={(e) => { setCategoria(e.value as string | null); setPage(0); sel.close(); }} showClear placeholder="Toda categoria" aria-label="Categoria dos alertas" />
             <InputText value={buscaRaw} onChange={(e) => { setBuscaRaw(e.target.value); setPage(0); }} placeholder="Buscar regra, agente ou alvo" aria-label="Buscar alertas Wazuh" />
           </div>
         </div>
@@ -216,6 +239,7 @@ export function Wazuh() {
           <Column header="Nível" sortable sortField="nivel" body={(a: WazuhAlert) => <Pill label={campo(a.detalhes.nivel)} tone={Number(a.detalhes.nivel) >= 10 ? 'danger' : Number(a.detalhes.nivel) >= 7 ? 'warning' : undefined} />} />
           <Column header="Regra" sortable sortField="regra" body={(a: WazuhAlert) => <span className="mono">{campo(a.detalhes.regra)}</span>} />
           <Column header="Agente / ambiente" sortable sortField="sensor" body={(a: WazuhAlert) => <>{campo(a.detalhes.sensor)}<div className="iv-muted">{rotuloAmbiente(a.ambiente)}</div></>} />
+          <Column header="Categoria" body={(a: WazuhAlert) => { const c = a.categoria ? categoriaAlertaPorId(a.categoria) : undefined; return c ? <><span>{c.rotulo}</span><div className="iv-muted">{ROTULO_FRENTE[c.frente]}</div></> : '—'; }} />
           <Column header="Alvo / fonte" body={(a: WazuhAlert) => `${a.alvo ?? '—'} · ${a.fonte}`} />
           <Column header="Técnicas" body={(a: WazuhAlert) => {
             const mitre = Array.isArray(a.detalhes.mitre) ? a.detalhes.mitre.map((x) => campo((x as Record<string, unknown>).id)).join(', ') : '—';
@@ -251,6 +275,10 @@ export function Wazuh() {
             ['Ação normalizada', sel.item.acao], ['Origem', sel.item.ipOrigem ?? '—'],
             ['Serviço', sel.item.servico ?? '—'], ['MITRE', Array.isArray(sel.item.detalhes.mitre) ? sel.item.detalhes.mitre.map((x) => campo((x as Record<string, unknown>).id)).join(', ') : '—'],
           ]} />
+          <div className="iv-row iv-mt" style={{ gap: '.5rem', alignItems: 'center' }}>
+            <Button label="Criar tarefa de investigação" icon="pi pi-plus" size="small" onClick={() => { setTarefaMsg(null); novaTarefa.mutate(sel.item!); }} loading={novaTarefa.isPending} />
+            {tarefaMsg && <span className="iv-muted">{tarefaMsg}</span>}
+          </div>
           <details className="iv-mt"><summary>Detalhes encaminhados (JSON)</summary><pre className="wazuh-json">{JSON.stringify(sel.item.detalhes, null, 2)}</pre></details>
         </DetailDrawer>
       )}

@@ -14,7 +14,7 @@ export interface WazuhStatus {
 export interface WazuhAlert {
   id: string; fonte: string; ocorridoEm: string; ipOrigem: string | null; paisOrigem: string | null;
   servico: string | null; acao: string; alvo: string | null; detalhes: Record<string, unknown>;
-  ambiente: string;
+  ambiente: string; categoria?: string;
 }
 
 /** Contagem de um valor (regra ou agente) no indexador. */
@@ -31,9 +31,14 @@ export interface WazuhTendencia { configurado: boolean; erro?: string; intervalo
 export const NIVEL_PADRAO = 3;
 
 export const getWazuhStatus = (ambiente: AmbienteFiltro = 'todos') => http.get<WazuhStatus>('/wazuh/status', { params: { ambiente } }).then((r) => r.data);
-export const getWazuhAlerts = (params: { dias: number; q?: string; page: number; limit: number; ambiente?: AmbienteFiltro; ordem?: string; direcao?: 'asc' | 'desc'; nivelMinimo?: number }) =>
+export const getWazuhAlerts = (params: { dias: number; q?: string; page: number; limit: number; ambiente?: AmbienteFiltro; ordem?: string; direcao?: 'asc' | 'desc'; nivelMinimo?: number; categoria?: string }) =>
   http.get<{ total: number; page: number; limit: number; dias: number; items: WazuhAlert[] }>('/wazuh/alertas', { params }).then((r) => r.data);
 export const getWazuhResumo = (params: { horas: number; nivelMinimo: number; ambiente?: AmbienteFiltro }) =>
   http.get<WazuhResumo>('/wazuh/resumo', { params }).then((r) => r.data);
 export const getWazuhTendencia = (params: { horas: number; nivelMinimo: number; ambiente?: AmbienteFiltro }) =>
   http.get<WazuhTendencia>('/wazuh/tendencia', { params }).then((r) => r.data);
+
+/** Alertas agrupados por categoria (frente, plataforma e assunto) no período. */
+export interface WazuhCategoriaContagem { id: string; rotulo: string; frente: string; plataforma: string; total: number; nivelMax: number; ultimo: string | null }
+export const getWazuhCategorias = (params: { horas: number; nivelMinimo?: number; ambiente?: AmbienteFiltro }) =>
+  http.get<{ horas: number; total: number; truncado: boolean; categorias: WazuhCategoriaContagem[] }>('/wazuh/categorias', { params }).then((r) => r.data);

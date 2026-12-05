@@ -4,7 +4,7 @@ import { Checkbox } from 'primereact/checkbox';
 import { Button } from 'primereact/button';
 import { ConsolidadoInSchema, type ConsolidadoIn } from '@seginfo/shared';
 import { StatusStrip } from '@/components/InfraKit';
-import { importarConsolidado, prepararConsolidado, type ResultadoImportacao } from '@/services/seguranca';
+import { extrairConsolidado, importarConsolidado, prepararConsolidado, type ResultadoImportacao } from '@/services/seguranca';
 
 const erroDe = (e: unknown, padrao: string) => (e as { response?: { data?: { error?: string } } }).response?.data?.error ?? padrao;
 
@@ -25,7 +25,7 @@ export function ImportarConsolidado() {
     if (f.size > 20 * 1_048_576) { setErro('Arquivo grande demais (máximo 20 MB).'); return; }
     let json: unknown;
     try { json = JSON.parse(await f.text()); } catch { setErro('O arquivo não é um JSON válido.'); return; }
-    const v = ConsolidadoInSchema.safeParse(json);
+    const v = ConsolidadoInSchema.safeParse(extrairConsolidado(json));
     if (!v.success) { setErro(`Formato inválido: ${v.error.issues[0]?.path.join('.') || 'raiz'}: ${v.error.issues[0]?.message ?? ''}`); return; }
     setNome(f.name); setErro(null); setArq(v.data);
   };

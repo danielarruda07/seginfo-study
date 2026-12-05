@@ -26,6 +26,23 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-07-frente-historico-report',
+    data: '2026-12-07',
+    titulo: 'Saber de quem e cada achado, provar o que foi feito e nao perder nada',
+    descricao:
+      'Com mais de quatrocentos achados, a pergunta do dia deixou de ser "o que esta aberto" e passou a ser "isso e de quem". ' +
+      'Cada achado, tarefa e alerta do SIEM agora ganha tres rotulos calculados: a frente que cuida (DevOps, SecOps, AppOps, ' +
+      'identidade e acesso, governanca), a plataforma onde esta e o assunto. Uma lista plana com "AWS" e "seguranca" ao lado de ' +
+      '"DevOps" misturaria onde com quem; separar os eixos deixa filtrar as duas coisas. Os alertas do Wazuh caem em categorias ' +
+      'pela faixa da regra e pela descricao, e um alerta pode virar tarefa de investigacao com um clique (tarefa, e nao achado, ' +
+      'porque achado so fecha quando uma varredura prova). Toda mudanca passa a ficar num historico, e o relatorio de mitigacao ' +
+      'por periodo mostra o que foi corrigido, o que foi concluido e as hipoteses resolvidas: o report sai do registro, nao da ' +
+      'memoria. Por fim, o modulo ganhou backup cifrado com a chave publica, baixado pelo navegador e guardado fora da nuvem ' +
+      'pessoal. Licao: trabalho de seguranca que nao deixa rastro nao conta como feito.',
+    categoria: 'funcionalidade',
+    tags: ['devsecops', 'secops', 'remediacao', 'wazuh', 'relatorio', 'backup'],
+  },
+  {
     id: 'proj-2026-12-06-medir-mitigacao',
     data: '2026-12-06',
     titulo: 'Uma lista de achados so serve se a proxima varredura puder fechar o que foi corrigido',

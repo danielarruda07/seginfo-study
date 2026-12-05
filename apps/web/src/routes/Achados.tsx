@@ -9,8 +9,11 @@ import { InputTextarea } from 'primereact/inputtextarea';
 import { InputNumber } from 'primereact/inputnumber';
 import { Dialog } from 'primereact/dialog';
 import { Button } from 'primereact/button';
-import { CONFIANCAS, metasDeSeguranca, relatorioDeAchados, ROTULO_CONFIANCA, SLA_DIAS, type Confianca, type SeveridadeAws } from '@seginfo/shared';
-import { ExportarRelatorio } from '@/components/ExportarRelatorio';
+import {
+  classificar, CONFIANCAS, FRENTES, metasDeSeguranca, PLATAFORMAS, ROTULO_CONFIANCA, ROTULO_FRENTE, ROTULO_PLATAFORMA, SLA_DIAS,
+  type Confianca, type Frente, type Plataforma, type SeveridadeAws,
+} from '@seginfo/shared';
+import { AlertasPorCategoria, BackupModulo, Historico, LembreteBackup, PorFrente, RelatorioPeriodo } from './achados/Acompanhamento';
 import { Tarefas } from './achados/Tarefas';
 import { Playbook } from './achados/Playbook';
 import { Conhecimento } from './achados/Conhecimento';
@@ -44,7 +47,10 @@ function MeuDia() {
         <Kpi label="Pontuação" icon="pi-chart-line" value={i.pontuacao} hint={i.taxaReabertura === null ? 'sem reabertura medida' : `reabertura ${Math.round(i.taxaReabertura * 100)}%`} />
         <Kpi label="Hipóteses a validar" icon="pi-question-circle" value={i.aValidar ?? 0} tone={(i.aValidar ?? 0) > 0 ? 'warning' : undefined} hint="provar ou descartar antes de corrigir" />
       </div>
+      <LembreteBackup />
       <Metas />
+      <PorFrente />
+      <AlertasPorCategoria />
       <h3 className="iv-section-label iv-mt">Para hoje ({p.meuDia.length})</h3>
       {p.meuDia.length === 0 ? <EmptyState icon="pi-check-circle" title="Nada urgente" text="Sem prazo vencido, reabertura ou achado grave sem responsável." /> : (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
@@ -101,6 +107,9 @@ function Lista() {
   const [sev, setSev] = useState<SeveridadeAws | null>(null);
   const [conf, setConf] = useState<Confianca | null>(null);
   const [busca, setBusca] = useState('');
+  const [frente, setFrente] = useState<Frente | null>(null);
+  const [plataforma, setPlataforma] = useState<Plataforma | null>(null);
+  const [assunto, setAssunto] = useState<string | null>(null);
   const [validar, setValidar] = useState<AchadoLinha | null>(null);
   const [novaConf, setNovaConf] = useState<Confianca>('confirmado');
   const [porque, setPorque] = useState('');
@@ -130,16 +139,22 @@ function Lista() {
     onError: (e) => setMsg(erroDe(e, 'Não foi possível salvar a confiança.')),
   });
 
+  const cls = useMemo(() => new Map((q.data ?? []).map((a) => [a.id, classificar(a)])), [q.data]);
+  const assuntos = useMemo(() => [...new Set([...cls.values()].map((c) => c.assunto))].sort(), [cls]);
   const linhas = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase();
     return (q.data ?? []).filter((a) => {
+      const c = cls.get(a.id);
+      if (frente && c?.frente !== frente) return false;
+      if (plataforma && c?.plataforma !== plataforma) return false;
+      if (assunto && c?.assunto !== assunto) return false;
       if (status === 'abertos' && !((a.status === 'aberto' || a.status === 'em-andamento') && a.confianca !== 'descartado')) return false;
       if (status && status !== 'abertos' && a.status !== status) return false;
       if (conf && (a.confianca ?? 'confirmado') !== conf) return false;
       if (termo && !`${a.titulo} ${a.area} ${a.recurso} ${a.nota ?? ''}`.toLocaleLowerCase().includes(termo)) return false;
       return !sev || a.severidade === sev;
     }).sort((x, y) => SEVS.indexOf(x.severidade) - SEVS.indexOf(y.severidade) || (x.sla?.diasRestantes ?? 9999) - (y.sla?.diasRestantes ?? 9999));
-  }, [q.data, status, sev, conf, busca]);
+  }, [q.data, cls, status, sev, conf, busca, frente, plataforma, assunto]);
 
   return (
     <>
@@ -150,6 +165,12 @@ function Lista() {
           options={SEVS.map((s) => ({ label: ROT_SEV[s], value: s }))} />
         <Dropdown value={conf} onChange={(e) => setConf(e.value as Confianca | null)} aria-label="Filtrar por confiança" showClear placeholder="Toda confiança"
           options={CONFIANCAS.map((c) => ({ label: ROTULO_CONFIANCA[c], value: c }))} />
+        <Dropdown value={frente} onChange={(e) => setFrente(e.value as Frente | null)} aria-label="Filtrar por frente" showClear placeholder="Toda frente"
+          options={FRENTES.map((f) => ({ label: ROTULO_FRENTE[f], value: f }))} />
+        <Dropdown value={plataforma} onChange={(e) => setPlataforma(e.value as Plataforma | null)} aria-label="Filtrar por plataforma" showClear placeholder="Toda plataforma"
+          options={PLATAFORMAS.map((p) => ({ label: ROTULO_PLATAFORMA[p], value: p }))} />
+        <Dropdown value={assunto} onChange={(e) => setAssunto(e.value as string | null)} aria-label="Filtrar por assunto" showClear placeholder="Todo assunto"
+          options={assuntos.map((s) => ({ label: s, value: s }))} />
         <InputText value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar no título, recurso ou nota" aria-label="Buscar achados" />
         <span className="iv-muted">{linhas.length} de {q.data?.length ?? 0}</span>
       </div>
@@ -165,6 +186,10 @@ function Lista() {
             {a.nota && <details><summary className="iv-muted" style={{ fontSize: '0.8rem', cursor: 'pointer' }}>Detalhes</summary><div style={{ whiteSpace: 'pre-wrap', fontSize: '0.85rem' }}>{a.nota}</div>{a.frameworks && a.frameworks.length > 0 && <div className="mono iv-muted" style={{ fontSize: '0.8rem' }}>{a.frameworks.join(' · ')}</div>}</details>}
           </div>
         )} />
+        <Column header="Frente · assunto" style={{ width: '10rem' }} body={(a: AchadoLinha) => {
+          const c = cls.get(a.id);
+          return c ? <div><Pill tone="info" label={ROTULO_FRENTE[c.frente]} /><div className="iv-muted" style={{ fontSize: '0.8rem' }}>{ROTULO_PLATAFORMA[c.plataforma]} · {c.assunto}</div></div> : null;
+        }} />
         <Column header="Status" body={(a: AchadoLinha) => <Pill tone={TOM_STATUS[a.status]} label={ROT_STATUS[a.status] + (a.reaberturas ? ` (reaberto ${a.reaberturas}x)` : '')} />} style={{ width: '11rem' }} />
         <Column header="Prazo" body={(a: AchadoLinha) => a.sla ? <span className={a.sla.vencido ? 'iv-danger' : undefined}>{a.sla.vencido ? `${-a.sla.diasRestantes} d de atraso` : `${a.sla.diasRestantes} d`}</span> : a.status === 'risco-aceito' ? `até ${dia(a.aceitoAte)}` : '—'} style={{ width: '8rem' }} />
         <Column header="Responsável" body={(a: AchadoLinha) => <span>{a.responsavel ?? '—'}{a.ticket ? <span className="iv-muted"> · {a.ticket}</span> : null}</span>} style={{ width: '10rem' }} />
@@ -233,24 +258,6 @@ function Evolucao() {
   );
 }
 
-function Relatorio() {
-  const lista = useQuery({ queryKey: ['achados'], queryFn: listarAchados, retry: false });
-  const evo = useQuery({ queryKey: ['achados-evolucao'], queryFn: getEvolucao, retry: false });
-  if (lista.isError) return <StatusStrip tone="warn" icon="pi-exclamation-triangle">Não foi possível carregar os achados.</StatusStrip>;
-  if (!lista.data) return <p className="iv-muted">Carregando…</p>;
-  if (lista.data.length === 0) return <EmptyState icon="pi-file" title="Nada para relatar" text="Importe uma varredura na aba Importar." />;
-  const montar = () => relatorioDeAchados(lista.data, Date.now(), (evo.data ?? []).map((p) => p.ponto));
-  return (
-    <div className="iv-col" style={{ gap: '0.8rem' }}>
-      <p className="iv-muted" style={{ margin: 0 }}>
-        Relatório de acompanhamento com a situação, o que está fora do prazo, o que foi corrigido, os riscos aceitos e a evolução.
-        Usa só o que está guardado aqui (sem evidência) e sai marcado como confidencial.
-      </p>
-      <ExportarRelatorio montar={montar} nome="acompanhamento_achados" />
-    </div>
-  );
-}
-
 export function Achados() {
   const qc = useQueryClient();
   const lista = useQuery({ queryKey: ['achados'], queryFn: listarAchados, retry: false });
@@ -267,8 +274,9 @@ export function Achados() {
         <TabPanel header="Testes red/blue" leftIcon="pi pi-flag mr-2"><Playbook /></TabPanel>
         <TabPanel header="Conhecimento" leftIcon="pi pi-book mr-2"><Conhecimento /></TabPanel>
         <TabPanel header="Evolução" leftIcon="pi pi-chart-line mr-2"><Evolucao /></TabPanel>
-        <TabPanel header="Relatório" leftIcon="pi pi-file mr-2"><Relatorio /></TabPanel>
-        <TabPanel header="Importar" leftIcon="pi pi-upload mr-2"><ImportarVarredura existentes={lista.data ?? []} onFeito={feito} /><ImportarConsolidado /></TabPanel>
+        <TabPanel header="Histórico" leftIcon="pi pi-history mr-2"><Historico /></TabPanel>
+        <TabPanel header="Relatório" leftIcon="pi pi-file mr-2"><RelatorioPeriodo /></TabPanel>
+        <TabPanel header="Importar" leftIcon="pi pi-upload mr-2"><ImportarVarredura existentes={lista.data ?? []} onFeito={feito} /><ImportarConsolidado /><BackupModulo /></TabPanel>
       </TabView>
     </div>
   );

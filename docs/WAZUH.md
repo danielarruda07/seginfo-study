@@ -54,3 +54,10 @@ O agente do grupo `range-honeypot` lê seu JSONL, regras 100281-100290 alertam s
 o forwarder normaliza esses alertas como `prompt_honeypot` para o Radar. O coletor não encaminha
 valores de formulário. Canário seguido, troca de User-Agent e padrão temporal são indicadores para
 investigação, não prova de que o visitante é uma IA.
+
+## Categorias dos alertas e tarefa de investigação
+Cada alerta encaminhado ganha uma categoria (`CATEGORIAS_ALERTA` em `packages/shared/src/classificacao.ts`): primeiro pela faixa da regra local (resposta ativa 100800-100819, transações 100600-100612, login em massa 100680-100683, login e contas 100640-100679, aplicação 100620-100639, WAF 100700-100709, atividade na conta AWS 100500-100580, exposição 100300-100303), depois por palavras da descrição para as regras padrão do Wazuh (acesso remoto, integridade de arquivos, vulnerabilidades, identidade na AWS). O que não casar vai para Outros. Cada categoria tem frente e plataforma, como os achados.
+
+- Tela Wazuh: coluna Categoria e filtro (`GET /api/wazuh/alertas?categoria=`; o filtro roda depois da consulta, sobre no máximo 5000 alertas da janela).
+- Meu dia (Achados): resumo das últimas 24 h por categoria (`GET /api/wazuh/categorias?horas=24`).
+- Detalhe do alerta: **Criar tarefa de investigação** gera uma tarefa do tipo detecção (blue) com regra, nível, agente, horário, MITRE e categoria; a prioridade sai do nível (12+ crítica, 10+ alta, 7+ média). Vira tarefa e não achado porque achado só fecha quando uma varredura prova a correção.
