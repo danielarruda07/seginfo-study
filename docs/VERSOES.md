@@ -8,6 +8,7 @@ A versão aparece no rodapé do menu lateral (`v0.17.0 · build dd/mm hh:mm`) e 
 
 | Versão | Data | O que entrou |
 |---|---|---|
+| 0.83.4 | 08/12/2026 | Painel Wazuh: contadores por criticidade e categoria e os filtros por categoria/criticidade passam a considerar até 50 mil alertas da janela (antes, só os 5 mil mais recentes), lendo só os campos usados no cálculo; a página filtrada busca o alerta completo só para as linhas exibidas. |
 | 0.83.3 | 08/12/2026 | Backup do módulo: a tela mostra o motivo real da falha (ex.: chave pública não configurada) e o código HTTP, em vez de "Não foi possível gerar o backup". |
 | 0.83.2 | 08/12/2026 | Categorias do Wazuh: a regra 100680 (falha de login do Cognito, pai do spray) passa de "Login em massa" para "Login e contas"; o spray é 100681-100683. |
 | 0.83.1 | 08/12/2026 | **Forwarder: regras locais de nível alto sem campos de log deixam de ser descartadas.** Alertas como Cognito tenant (spray aprovado, bloqueios) e WAF que chegam sem `rule.groups` agora seguem a partir de `APP_LOGS_NIVEL_SEM_CAMPOS` (padrão 8), só com regra, nível, descrição, IP e país de 2 letras. "Aprovado" conta como sucesso do spray na criticidade revista. A faixa de regras pode pular a regra de requisição autenticada (ver docs/WAZUH.md). |

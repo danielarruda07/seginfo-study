@@ -308,7 +308,11 @@ const EventosQuery = z.object({
     /** Criticidade revista (nível do Wazuh mais o contexto do evento); também filtrada depois da consulta. */
     criticidade: z.enum(CRITICIDADES as unknown as [CriticidadeAlerta, ...CriticidadeAlerta[]]).optional(),
   });
-  const TETO_CATEGORIA = 5000;
+  /** Teto de linhas lidas para categoria e criticidade (calculadas aqui). Só os campos usados no cálculo, então é leve. */
+  const TETO_CATEGORIA = 50_000;
+  /** Só o que categoriaDoAlerta e criticidadeDoAlerta leem: evita trazer o JSON inteiro de dezenas de milhares de alertas. */
+  const DETALHES_LEVES = Prisma.sql`jsonb_build_object('regra', "detalhes"->'regra', 'nivel', "detalhes"->'nivel', 'descricao', "detalhes"->'descricao',
+    'rota', "detalhes"->'rota', 'status', "detalhes"->'status', 'decisao', "detalhes"->'decisao', 'agrupados', "detalhes"->'agrupados') AS "detalhes"`;
 
   /** Resumo dos alertas recebidos do Wazuh por categoria, para o Meu dia e a tela do Wazuh. */
   const CategoriasQuery = z.object({ horas: z.coerce.number().int().min(1).max(720).default(24), ambiente: AmbienteFiltroSchema, nivelMinimo: z.coerce.number().int().min(1).max(15).default(3) });
@@ -317,7 +321,7 @@ const EventosQuery = z.object({
     if (!q.success) return reply.status(400).send({ error: 'parâmetros inválidos' });
     const desde = new Date(Date.now() - q.data.horas * 3_600_000);
     const rows = await prisma.$queryRaw<{ detalhes: Prisma.JsonValue; ipOrigem: string | null; acao: string; ocorridoEm: Date }[]>`
-      SELECT "detalhes", "ipOrigem", "acao", "ocorridoEm"
+      SELECT ${DETALHES_LEVES}, "ipOrigem", "acao", "ocorridoEm"
       FROM "AtaqueEvento"
       WHERE "usuarioId" = ${uid(req)} AND "ocorridoEm" >= ${desde} AND "detalhes" ? 'sensor' AND "detalhes" ? 'regra'
         AND COALESCE(${ORDENS_WAZUH.nivel}, 0) >= ${q.data.nivelMinimo}
@@ -365,14 +369,20 @@ const EventosQuery = z.object({
     let rows: LinhaAlerta[];
     const critDe = (r: LinhaAlerta) => criticidadeDoAlerta(det(r.detalhes), { ipOrigem: r.ipOrigem, acao: r.acao });
     if (categoria || criticidade) {
-      // a categoria sai da regra e da descrição: busca a janela inteira (com teto) já ordenada e filtra aqui
-      const todas = await prisma.$queryRaw<LinhaAlerta[]>`
-        SELECT "id", "fonte", "ocorridoEm", "ipOrigem", "paisOrigem", "servico", "acao", "alvo", "detalhes", "ambiente"
+      // categoria e criticidade saem da regra e do contexto: lê a janela (só campos leves, com teto), filtra aqui
+      // e depois busca completas só as linhas da página
+      const leves = await prisma.$queryRaw<LinhaAlerta[]>`
+        SELECT "id", "ocorridoEm", "ipOrigem", "acao", ${DETALHES_LEVES}
         FROM "AtaqueEvento" WHERE ${where}
         ORDER BY ${colunaOrdem} ${sentido}, "ocorridoEm" DESC LIMIT ${TETO_CATEGORIA}`;
-      const filtradas = todas.filter((r) => (!categoria || categoriaDoAlerta(det(r.detalhes)).id === categoria) && (!criticidade || critDe(r).nivel === criticidade));
+      const filtradas = leves.filter((r) => (!categoria || categoriaDoAlerta(det(r.detalhes)).id === categoria) && (!criticidade || critDe(r).nivel === criticidade));
       totais = [{ total: BigInt(filtradas.length) }];
-      rows = filtradas.slice(page * limit, page * limit + limit);
+      const ids = filtradas.slice(page * limit, page * limit + limit).map((r) => r.id);
+      const completas = ids.length === 0 ? [] : await prisma.$queryRaw<LinhaAlerta[]>`
+        SELECT "id", "fonte", "ocorridoEm", "ipOrigem", "paisOrigem", "servico", "acao", "alvo", "detalhes", "ambiente"
+        FROM "AtaqueEvento" WHERE "usuarioId" = ${uid(req)} AND "id" IN (${Prisma.join(ids)})`;
+      const porId = new Map(completas.map((r) => [r.id, r]));
+      rows = ids.map((i) => porId.get(i)).filter((r): r is LinhaAlerta => !!r);
     } else {
       [totais, rows] = await Promise.all([
         prisma.$queryRaw<{ total: bigint }[]>`SELECT count(*) AS total FROM "AtaqueEvento" WHERE ${where}`,

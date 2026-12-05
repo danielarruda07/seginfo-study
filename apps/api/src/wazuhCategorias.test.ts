@@ -35,7 +35,8 @@ describe('categorias dos alertas do Wazuh', () => {
   }, 20_000);
 
   it('filtra a lista por categoria, pagina e devolve a categoria de cada alerta', async () => {
-    db.raw.mockResolvedValueOnce([alerta('1', '100705', 'WAF'), alerta('2', '5710', 'sshd'), alerta('3', '100702', 'WAF')]);
+    const lista = [alerta('1', '100705', 'WAF'), alerta('2', '5710', 'sshd'), alerta('3', '100702', 'WAF')];
+    db.raw.mockResolvedValueOnce(lista).mockResolvedValueOnce(lista);
     const app = await montar();
     const r = await app.inject('/api/wazuh/alertas?categoria=waf&limit=1&page=0');
     expect(r.statusCode).toBe(200);
@@ -50,7 +51,7 @@ describe('categorias dos alertas do Wazuh', () => {
   it('revê a criticidade pelo contexto e filtra por ela', async () => {
     const admin = { ...alerta('9', '100625', 'Rota administrativa acessada', 5), ipOrigem: '203.0.113.7' };
     admin.detalhes = { ...admin.detalhes, rota: '/admin/fees/revenue', status: 200, metodo: 'GET' } as typeof admin.detalhes;
-    db.raw.mockResolvedValueOnce([admin, alerta('2', '5710', 'sshd')]);
+    db.raw.mockResolvedValueOnce([admin, alerta('2', '5710', 'sshd')]).mockResolvedValueOnce([admin]);
     const app = await montar();
     const b = (await app.inject('/api/wazuh/alertas?criticidade=alta')).json();
     expect(b.total).toBe(1);
