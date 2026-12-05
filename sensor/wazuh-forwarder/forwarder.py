@@ -20,6 +20,9 @@ Configuracao por variaveis de ambiente (arquivo EnvironmentFile do systemd, modo
   WINDOWS_NIVEL_MIN          nivel minimo da regra para Windows (padrao 6)
   INCLUIR_MONITOR_AWS        true/false (padrao true): alertas do monitoramento da AWS (WAF, Cognito) gerados pelo proprio manager
   MONITOR_AWS_NIVEL_MIN      nivel minimo da regra para esses alertas (padrao 7; abaixo disso e ruido de coleta)
+  INCLUIR_APP_LOGS           true/false (padrao true): alertas das regras locais sobre logs de aplicacao e da conta (agente 000)
+  APP_LOGS_REGRAS            faixas de regra aceitas (padrao 100300-100303,100500-100899)
+  APP_LOGS_NIVEL_MIN         nivel minimo da regra para esses alertas (padrao 3)
   FLUSH_S                    intervalo de envio em segundos (padrao 10)
   DRY_RUN                    true: so imprime os eventos convertidos, nao envia
   DESDE_INICIO               true: na primeira execucao le o alerts.json do dia desde o inicio
@@ -56,6 +59,8 @@ CFG = {
     'win_min': int(env('WINDOWS_NIVEL_MIN', '6')),
     'aws': env('INCLUIR_MONITOR_AWS', 'true') == 'true',
     'aws_min': int(env('MONITOR_AWS_NIVEL_MIN', '7')),
+    'app': env('INCLUIR_APP_LOGS', 'true') == 'true',
+    'app_min': int(env('APP_LOGS_NIVEL_MIN', '3')),
     'dry': env('DRY_RUN', 'false') == 'true',
     'desde_inicio': env('DESDE_INICIO', 'false') == 'true',
     'geoip': env('GEOIP_CSV', '/var/lib/seginfo-forwarder/dbip-country-lite.csv.gz'),
@@ -592,6 +597,111 @@ def de_monitor_aws(a, regra, d):
             'acao': acao, 'alvo': origem, 'servico': 'aws', 'detalhes': det}
 
 
+# Alertas das regras locais do manager sobre logs de aplicacao e da conta (agente 000): antes eram descartados.
+# So uma lista fixa de campos segue; valores de query, corpo, e-mail e tokens ficam no Wazuh.
+def _faixas(txt):
+    out = []
+    for parte in (txt or '').split(','):
+        a, _, b = parte.strip().partition('-')
+        if a.strip().isdigit():
+            out.append((int(a), int(b) if b.strip().isdigit() else int(a)))
+    return out
+FAIXAS_APP = _faixas(env('APP_LOGS_REGRAS', '100300-100303,100500-100899'))
+UUID_RE = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', re.I)
+NUM_RE = re.compile(r'(?<=/)\d{4,}(?=/|$)')
+EMAIL_RE = re.compile(r'[^\s/@]+@[^\s/@]+')
+CAMPOS_DE_APP = ('path', 'method', 'app', 'logGroup', 'log_group', 'eventName', 'eventSource', 'http_status', 'req_id')
+NAO_PROD_RE = re.compile(r'(^|[-_./])(hml|homolog|staging|stg|dev|qa|sandbox|test)([-_./]|$)', re.I)
+
+
+def regra_local_app(regra):
+    try:
+        n = int(regra.get('id'))
+    except (TypeError, ValueError):
+        return False
+    return any(a <= n <= b for a, b in FAIXAS_APP)
+
+
+def rota_mascarada(path):
+    """Rota sem query, com UUID, numero longo e e-mail trocados por marcadores (mantem o padrao, nao o dado)."""
+    if not path:
+        return None
+    p = str(path).split('?', 1)[0]
+    p = UUID_RE.sub(':uuid', p)
+    p = NUM_RE.sub(':n', p)
+    p = EMAIL_RE.sub(':email', p)
+    return clip(p, 160)
+
+
+def chaves_query(q):
+    """So os NOMES dos parametros da query (os valores podem ter id de cliente ou token)."""
+    if isinstance(q, dict):
+        return sorted(str(k)[:32] for k in q)[:12]
+    s = str(q or '')
+    if not s:
+        return []
+    try:
+        obj = json.loads(s)
+        if isinstance(obj, dict):
+            return sorted(str(k)[:32] for k in obj)[:12]
+    except ValueError:
+        pass
+    return sorted({p.split('=', 1)[0][:32] for p in s.lstrip('?').split('&') if p and '=' in p})[:12]
+
+
+def de_app_log(a, regra, d):
+    """Logs de aplicacao/conta lidos pelo manager (App Runner, CloudWatch, CloudTrail...) e regras locais."""
+    if int(regra.get('level', 0)) < CFG['app_min']:
+        return None
+    src = d if isinstance(d, dict) else {}
+    if not any(k in src for k in CAMPOS_DE_APP):
+        try:  # decoder sem campos: tenta o JSON da linha original
+            fl = json.loads(a.get('full_log') or '')
+            if isinstance(fl, dict):
+                src = {**fl, **src}
+        except ValueError:
+            pass
+    # sem nenhum campo de log de aplicacao/conta, nao e alerta deste tipo (exceto propostas de resposta ativa)
+    if not any(k in src for k in CAMPOS_DE_APP) and 'resposta_ativa' not in set(regra.get('groups') or []):
+        return None
+    g = lambda *ks: next((src.get(k) for k in ks if src.get(k) not in (None, '', 'null')), None)
+    xff = str(g('xff', 'x_forwarded_for') or '').split(',')[0].strip()
+    bruto = g('ip', 'srcip', 'sourceIPAddress', 'client_ip') or xff
+    try:
+        valido = ipaddress.ip_address(str(bruto))
+    except ValueError:
+        valido = None
+    if valido is not None and any(valido in rede for rede in IGNORAR):
+        return None  # IP na lista IGNORAR_IPS (testes internos)
+    ip = str(valido) if valido is not None else None
+    status = g('http_status', 'status', 'statusCode', 'status_code')
+    try:
+        status = int(status) if status is not None else None
+    except (TypeError, ValueError):
+        status = None
+    app = clip(g('app', 'service', 'eventSource'), 48)
+    grupo_log = clip(g('logGroup', 'log_group'), 120)
+    det = detalhes_base(a, regra)
+    det.update({
+        'ambiente': 'producao', 'origem': 'Logs de aplicação', 'app': app, 'metodo': clip(g('method', 'http_method'), 8),
+        'rota': rota_mascarada(g('path', 'route', 'uri', 'url')), 'status': status, 'tempoMs': g('rt_ms', 'latency_ms', 'duration_ms'),
+        'nivelLog': clip(g('log_level', 'level'), 12), 'mensagem': clip(EMAIL_RE.sub(':email', str(g('msg', 'message') or '')), 120),
+        'reqId': clip(g('req_id', 'request_id', 'requestId'), 64), 'logGroup': grupo_log,
+        'ua': clip(g('ua', 'user_agent', 'userAgent'), 160), 'asn': clip(g('asn'), 64), 'pais': clip(g('country'), 2),
+        'evento': clip(g('eventName'), 64), 'queryChaves': chaves_query(g('query', 'querystring')),
+        'xffDiferente': bool(xff and ip and xff != ip) or None,
+        'estagio': 'nao-producao' if NAO_PROD_RE.search(f"{app or ''} {grupo_log or ''}") else 'producao',
+    })
+    if not isinstance(det.get('tempoMs'), (int, float)):
+        det.pop('tempoMs', None)
+    anteriores = a.get('previous_output')
+    if anteriores:
+        det['agrupados'] = 1 + str(anteriores).count('\n') + 1
+    acao = 'scan' if 'varredura' in set(regra.get('groups') or []) else 'outro'
+    return {'fonte': 'wazuh', 'ambiente': 'producao', 'ocorridoEm': quando(a), 'ipOrigem': ip,
+            'acao': acao, 'alvo': app or grupo_log or 'aplicacao', 'servico': 'app', 'detalhes': det}
+
+
 def converter(alerta):
     regra = alerta.get('rule') or {}
     grupos = set(regra.get('groups') or [])
@@ -600,6 +710,8 @@ def converter(alerta):
         ev = de_producao(alerta, regra, d)
     elif CFG['aws'] and grupos & set(GRUPOS_MONITOR_AWS):
         ev = de_monitor_aws(alerta, regra, d)
+    elif CFG['app'] and str((alerta.get('agent') or {}).get('id')) == '000' and regra_local_app(regra) and not grupos & set(GRUPOS_MONITOR_AWS) and not grupos & {'fortigate', 'cowrie', 'dionaea', 'heralding', 'isca', 'prompt_honeypot', 'reflexao'}:
+        ev = de_app_log(alerta, regra, d)
     elif 'cowrie' in grupos or str(d.get('eventid', '')).startswith('cowrie.'):
         ev = de_cowrie(alerta, regra, d)
     elif 'dionaea' in grupos:

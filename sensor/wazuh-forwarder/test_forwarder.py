@@ -281,3 +281,49 @@ class IscaWebTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AppLogTest(unittest.TestCase):
+    """Regras locais sobre logs de aplicacao (agente 000): antes eram descartadas."""
+    def alerta(self, **data):
+        base = {'ip': '203.0.113.7', 'xff': '203.0.113.7', 'app': 'loja-hml', 'method': 'GET',
+                'path': '/admin/fees/123456/ab0c1d2e-1111-2222-3333-444455556666?token=segredo',
+                'query': '{"participantId": "abc", "convertToFiat": "USD"}', 'http_status': '200', 'rt_ms': 26,
+                'req_id': 'r-1', 'logGroup': '/aws/apprunner/loja-hml/x/application', 'ua': 'Mozilla/5.0', 'msg': 'request completed por fulano@exemplo.com'}
+        base.update(data)
+        return {'timestamp': '2026-12-05T13:05:28.079+0000', 'agent': {'id': '000', 'name': 'range-wazuh'},
+                'rule': {'id': '100625', 'level': 6, 'description': 'Rota administrativa acessada', 'groups': ['app']},
+                'data': base, 'previous_output': 'linha1\nlinha2'}
+
+    def test_campos_fixos_e_mascarados(self):
+        ev = fw.converter(self.alerta())
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev['ambiente'], 'producao')
+        self.assertEqual(ev['ipOrigem'], '203.0.113.7')
+        d = ev['detalhes']
+        self.assertEqual(d['rota'], '/admin/fees/:n/:uuid')
+        self.assertEqual(d['status'], 200)
+        self.assertEqual(d['queryChaves'], ['convertToFiat', 'participantId'])
+        self.assertEqual(d['estagio'], 'nao-producao')
+        self.assertEqual(d['agrupados'], 3)
+        self.assertNotIn('fulano@exemplo.com', d['mensagem'])
+        self.assertNotIn('segredo', str(ev))
+        self.assertNotIn('abc', d['queryChaves'])
+
+    def test_fora_da_faixa_ou_ignorado(self):
+        a = self.alerta()
+        a['rule']['id'] = '5710'
+        self.assertIsNone(fw.converter(a))
+        antes = list(fw.IGNORAR)
+        try:
+            fw.IGNORAR[:] = [fw.ipaddress.ip_network('203.0.113.0/24')]
+            self.assertIsNone(fw.converter(self.alerta()))
+        finally:
+            fw.IGNORAR[:] = antes
+
+    def test_sem_campos_no_decoder_le_o_full_log(self):
+        a = self.alerta()
+        a['data'] = {}
+        a['full_log'] = '{"app": "api", "path": "/v1/contas", "http_status": 401, "ip": "198.51.100.9"}'
+        d = fw.converter(a)['detalhes']
+        self.assertEqual((d['rota'], d['status'], d['estagio']), ('/v1/contas', 401, 'producao'))

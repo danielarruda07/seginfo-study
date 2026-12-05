@@ -137,3 +137,60 @@ export const prioridadeDoNivel = (nivel: unknown): 'critica' | 'alta' | 'media' 
   const n = Number(nivel);
   return n >= 12 ? 'critica' : n >= 10 ? 'alta' : n >= 7 ? 'media' : 'baixa';
 };
+
+// ----------------------------------------------------------------------------- criticidade revista dos alertas
+
+export type CriticidadeAlerta = 'critica' | 'alta' | 'media' | 'baixa';
+export const CRITICIDADES: readonly CriticidadeAlerta[] = ['critica', 'alta', 'media', 'baixa'];
+export const ROTULO_CRITICIDADE: Record<CriticidadeAlerta, string> = { critica: 'Crítica', alta: 'Alta', media: 'Média', baixa: 'Baixa' };
+const PESO_CRIT: Record<CriticidadeAlerta, number> = { baixa: 0, media: 1, alta: 2, critica: 3 };
+
+export interface CriticidadeRevista { nivel: CriticidadeAlerta; base: CriticidadeAlerta; motivos: string[] }
+
+/** Rotas que não deveriam responder com sucesso para qualquer um. */
+const ROTA_SENSIVEL = /(^|\/)(admin|internal|interno|backoffice|manage|management|debug|actuator|swagger|graphql|config|fees|revenue|export|relatorio)(\/|$|\?)/i;
+const ehIpPublico = (ip: unknown): boolean => {
+  const s = String(ip ?? '');
+  const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(s);
+  if (!m) return s.includes(':') && !/^(fc|fd|fe80|::1)/i.test(s);
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return !(a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || a === 0);
+};
+
+/**
+ * Criticidade revista de um alerta: parte do nível da regra do Wazuh e sobe quando o contexto pede
+ * (rota administrativa respondendo 200 para IP externo, spray com sucesso, desligamento de log, proposta de resposta ativa...).
+ * Nunca rebaixa o nível do Wazuh; cada aumento vem com o motivo, para a decisão ficar explicável.
+ */
+export function criticidadeDoAlerta(det: Record<string, unknown>, extra: { ipOrigem?: string | null; acao?: string } = {}): CriticidadeRevista {
+  const base = prioridadeDoNivel(det.nivel) as CriticidadeAlerta;
+  let nivel = base;
+  const motivos: string[] = [];
+  const subir = (n: CriticidadeAlerta, motivo: string) => {
+    if (PESO_CRIT[n] > PESO_CRIT[nivel]) { nivel = n; motivos.push(motivo); }
+  };
+  const cat = categoriaDoAlerta(det);
+  const desc = semAcento(String(det.descricao ?? ''));
+  const status = Number(det.status ?? det.http_status ?? NaN);
+  const sucesso = status >= 200 && status < 300;
+  const rota = String(det.rota ?? det.path ?? '');
+  const ip = extra.ipOrigem ?? det.ip;
+  const agrupados = Number(det.agrupados ?? 0);
+
+  if (cat.id === 'resposta-ativa') subir('alta', 'Proposta de resposta ativa aguardando decisão.');
+  if (cat.id === 'login-massa') subir(extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success']) ? 'critica' : 'alta',
+    extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success']) ? 'Login em massa com pelo menos um acesso bem-sucedido.' : 'Login em massa (spray) contra os apps.');
+  if (cat.id === 'transacoes') subir('alta', 'Sinal de fraude em transação: impacto financeiro direto.');
+  if (cat.id === 'aws-identidade' && tem(desc, ['root', 'access key', 'mfa'])) subir('alta', 'Mudança em credencial sensível da AWS (root, chave de acesso ou MFA).');
+  if (tem(desc, ['stoplogging', 'deletetrail', 'delete trail', 'guardduty desativ', 'disable guardduty', 'apagou log', 'desligou log'])) subir('critica', 'Desligamento de log ou detecção: típico de quem quer apagar o rastro.');
+  if (rota && ROTA_SENSIVEL.test(rota) && sucesso) {
+    subir(ehIpPublico(ip) ? 'alta' : 'media', ehIpPublico(ip) ? `Rota sensível (${rota.slice(0, 60)}) respondeu ${status} para IP externo.` : `Rota sensível (${rota.slice(0, 60)}) respondeu ${status}.`);
+  }
+  if (cat.id === 'aplicacao' && sucesso && tem(desc, ['idor', 'enumera', 'varredura'])) subir('alta', `Tentativa de acesso indevido que recebeu ${status} (pode ter funcionado).`);
+  if (cat.id === 'waf' && tem(semAcento(String(det.decisao ?? '')), ['bloquearia', 'count'])) subir('media', 'WAF só contou a requisição (modo contagem): não bloqueou.');
+  if (agrupados >= 20) {
+    const prox: CriticidadeAlerta = nivel === 'baixa' ? 'media' : nivel === 'media' ? 'alta' : nivel;
+    subir(prox, `Volume alto: ${agrupados} eventos agrupados nesta regra.`);
+  }
+  return { nivel, base, motivos };
+}

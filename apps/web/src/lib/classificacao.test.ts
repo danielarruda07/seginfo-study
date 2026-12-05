@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CATEGORIAS_ALERTA, categoriaAlertaPorId, categoriaDoAlerta, classificar, frenteDaTarefa, prioridadeDoNivel, relatorioDeMitigacao,
+  CATEGORIAS_ALERTA, categoriaAlertaPorId, categoriaDoAlerta, classificar, criticidadeDoAlerta, frenteDaTarefa, prioridadeDoNivel, relatorioDeMitigacao,
   type Atividade, type RegistroAchado, type TarefaRelatorio,
 } from '@seginfo/shared';
 import { extrairConsolidado } from '@/services/seguranca';
@@ -71,6 +71,29 @@ describe('categorias dos alertas do Wazuh', () => {
 
   it('prioridade pela severidade do nível', () => {
     expect([prioridadeDoNivel(13), prioridadeDoNivel('10'), prioridadeDoNivel(7), prioridadeDoNivel(3)]).toEqual(['critica', 'alta', 'media', 'baixa']);
+  });
+});
+
+describe('criticidade revista dos alertas', () => {
+  it('rota sensível com 200 para IP externo sobe para alta; IP interno, média', () => {
+    const det = { regra: '100625', nivel: 5, descricao: 'Rota acessada', rota: '/admin/fees/revenue', status: 200 };
+    expect(criticidadeDoAlerta(det, { ipOrigem: '203.0.113.7' })).toMatchObject({ nivel: 'alta', base: 'baixa' });
+    expect(criticidadeDoAlerta(det, { ipOrigem: '10.0.0.5' }).nivel).toBe('media');
+    expect(criticidadeDoAlerta({ ...det, status: 403 }, { ipOrigem: '203.0.113.7' }).nivel).toBe('baixa');
+  });
+  it('spray, fraude, resposta ativa e desligamento de log', () => {
+    expect(criticidadeDoAlerta({ regra: '100681', nivel: 6 }).nivel).toBe('alta');
+    expect(criticidadeDoAlerta({ regra: '100681', nivel: 6 }, { acao: 'login_ok' }).nivel).toBe('critica');
+    expect(criticidadeDoAlerta({ regra: '100605', nivel: 4 }).nivel).toBe('alta');
+    expect(criticidadeDoAlerta({ regra: '100801', nivel: 3 }).nivel).toBe('alta');
+    expect(criticidadeDoAlerta({ regra: '100510', nivel: 5, descricao: 'CloudTrail StopLogging' }).nivel).toBe('critica');
+  });
+  it('nunca rebaixa o nível do Wazuh e explica cada aumento', () => {
+    const r = criticidadeDoAlerta({ regra: '100705', nivel: 13, decisao: 'bloqueado' });
+    expect(r).toEqual({ nivel: 'critica', base: 'critica', motivos: [] });
+    const v = criticidadeDoAlerta({ regra: '1', nivel: 3, agrupados: 40 });
+    expect(v.nivel).toBe('media');
+    expect(v.motivos[0]).toMatch(/40 eventos/);
   });
 });
 

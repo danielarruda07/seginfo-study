@@ -26,6 +26,22 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-08-criticidade-alertas',
+    data: '2026-12-08',
+    titulo: 'Nenhum alerta alto nao quer dizer que nada e grave',
+    descricao:
+      'Depois de dias de monitoramento, nenhum alerta tinha chegado como alto. O motivo estava no caminho, nao no ambiente: os ' +
+      'alertas dos logs de aplicacao eram gerados pelo proprio manager e o coletor descartava tudo o que vinha dele, exceto WAF ' +
+      'e login. Quando chegavam, vinham sem rota, status ou IP, e o nivel da regra era o unico criterio de gravidade. A correcao ' +
+      'teve duas partes. O coletor passou a encaminhar esses alertas com uma lista fixa de campos, mascarando ids, e-mails e os ' +
+      'valores da query, e o painel ganhou uma criticidade revista: parte do nivel do Wazuh e sobe com o contexto (rota ' +
+      'administrativa respondendo 200 para IP externo, spray com sucesso, desligamento de log), sempre com o motivo escrito e ' +
+      'sem nunca rebaixar a regra. Licao: o nivel de uma regra mede o que o autor imaginou; o contexto do evento mede o que ' +
+      'aconteceu.',
+    categoria: 'seguranca',
+    tags: ['wazuh', 'siem', 'blue-team', 'deteccao', 'priorizacao'],
+  },
+  {
     id: 'proj-2026-12-07-frente-historico-report',
     data: '2026-12-07',
     titulo: 'Saber de quem e cada achado, provar o que foi feito e nao perder nada',

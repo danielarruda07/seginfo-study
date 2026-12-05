@@ -54,11 +54,15 @@ export function AlertasPorCategoria() {
   if (q.isError || !q.data || q.data.categorias.length === 0) return null;
   return (
     <section className="iv-mt">
-      <h3 className="iv-section-label">Alertas do Wazuh nas últimas 24 h por categoria ({q.data.total}{q.data.truncado ? '+' : ''})</h3>
+      <h3 className="iv-section-label">
+        Alertas do Wazuh nas últimas 24 h por categoria ({q.data.total}{q.data.truncado ? '+' : ''}
+        {q.data.porCriticidade ? ` · ${q.data.porCriticidade.critica} críticos, ${q.data.porCriticidade.alta} altos` : ''})
+      </h3>
       <div className="iv-row iv-wrap" style={{ gap: '0.4rem' }}>
         {q.data.categorias.map((c) => (
           <span key={c.id} className="iv-card" style={{ padding: '0.35rem 0.6rem' }}>
-            <Pill tone={c.nivelMax >= 12 ? 'danger' : c.nivelMax >= 10 ? 'serious' : c.nivelMax >= 7 ? 'warning' : 'info'} label={`nível ${c.nivelMax}`} />{' '}
+            <Pill tone={c.criticas > 0 ? 'danger' : c.altas > 0 ? 'serious' : c.nivelMax >= 7 ? 'warning' : 'info'}
+              label={c.criticas + c.altas > 0 ? `${c.criticas + c.altas} altas/críticas` : `nível ${c.nivelMax}`} />{' '}
             <strong>{c.rotulo}</strong> <span className="iv-muted">{c.total} · {ROTULO_FRENTE[c.frente as Frente] ?? c.frente} · {ROTULO_PLATAFORMA[c.plataforma as Plataforma] ?? c.plataforma}</span>
           </span>
         ))}

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { TabView, TabPanel } from 'primereact/tabview';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'primereact/button';
-import { CATEGORIAS_ALERTA, categoriaAlertaPorId, prioridadeDoNivel, ROTULO_FRENTE } from '@seginfo/shared';
+import { CATEGORIAS_ALERTA, categoriaAlertaPorId, CRITICIDADES, prioridadeDoNivel, ROTULO_CRITICIDADE, ROTULO_FRENTE, type CriticidadeAlerta } from '@seginfo/shared';
 import { criarTarefa } from '@/services/seguranca';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
@@ -19,7 +19,7 @@ import { DetailFields } from '@/components/ui/Detail';
 import { ClickCard } from '@/components/ui/ClickCard';
 import { Kpi, Pill, StatusStrip } from '@/components/InfraKit';
 import { useDrawerSelection } from '@/hooks/useDrawerSelection';
-import { getWazuhAlerts, getWazuhResumo, getWazuhStatus, getWazuhTendencia, NIVEL_PADRAO, type WazuhAlert } from '@/services/wazuh';
+import { getWazuhAlerts, getWazuhCategorias, getWazuhResumo, getWazuhStatus, getWazuhTendencia, NIVEL_PADRAO, type WazuhAlert } from '@/services/wazuh';
 import { BarrasHorizontais, LinhaDoTempo } from '@/components/WazuhGraficos';
 import { useDebounce } from '@/hooks/useDebounce';
 import '@/styles/telas/inteligencia.css';
@@ -34,7 +34,17 @@ const NIVEIS = [
 ];
 /** Alertas deste nível em diante ganham destaque vermelho na tabela. */
 const NIVEL_CRITICO = 12;
-const ehCritico = (a: WazuhAlert) => Number(a.detalhes.nivel) >= NIVEL_CRITICO;
+const ehCritico = (a: WazuhAlert) => Number(a.detalhes.nivel) >= NIVEL_CRITICO || a.criticidade?.nivel === 'critica';
+const TOM_CRIT: Record<CriticidadeAlerta, 'danger' | 'serious' | 'warning' | 'info'> = { critica: 'danger', alta: 'serious', media: 'warning', baixa: 'info' };
+const OPCOES_CRIT = CRITICIDADES.map((c) => ({ value: c, label: `Criticidade ${ROTULO_CRITICIDADE[c].toLocaleLowerCase()}` }));
+/** Campos do log de aplicação que o forwarder encaminha, na ordem em que aparecem no detalhe. */
+const CAMPOS_EVENTO: [string, string][] = [
+  ['app', 'Aplicação'], ['estagio', 'Estágio'], ['metodo', 'Método'], ['rota', 'Rota (sem valores)'], ['status', 'Status HTTP'], ['tempoMs', 'Tempo (ms)'],
+  ['queryChaves', 'Parâmetros da query'], ['mensagem', 'Mensagem'], ['nivelLog', 'Nível do log'], ['reqId', 'ID da requisição'], ['ua', 'User agent'],
+  ['xffDiferente', 'X-Forwarded-For diferente do IP'], ['asn', 'ASN'], ['pais', 'País (log)'], ['logGroup', 'Log group'], ['evento', 'Evento'],
+  ['agrupados', 'Eventos agrupados na regra'], ['decisao', 'Decisão'], ['motivo', 'Motivo'], ['modo', 'Modo'], ['falhas', 'Falhas'], ['usuarios', 'Usuários'],
+];
+const valorCampo = (v: unknown) => (Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'sim' : 'não') : campo(v));
 const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
 const campo = (v: unknown) => typeof v === 'string' || typeof v === 'number' ? String(v) : '—';
 
@@ -51,6 +61,7 @@ export function Wazuh() {
   const [buscaRaw, setBuscaRaw] = useState('');
   const [page, setPage] = useState(0);
   const [categoria, setCategoria] = useState<string | null>(null);
+  const [criticidade, setCriticidade] = useState<CriticidadeAlerta | null>(null);
   const [tarefaMsg, setTarefaMsg] = useState<string | null>(null);
   const qc = useQueryClient();
   const [ordem, setOrdem] = useState<{ campo: string; direcao: 'asc' | 'desc' }>({ campo: 'ocorridoEm', direcao: 'desc' });
@@ -59,8 +70,13 @@ export function Wazuh() {
   const busca = useDebounce(buscaRaw, 300);
   const status = useQuery({ queryKey: ['wazuh', 'status', ambiente], queryFn: () => getWazuhStatus(ambiente), refetchInterval: 60_000, retry: false });
   const alertas = useQuery({
-    queryKey: ['wazuh', 'alertas', dias, busca, page, ambiente, ordem, nivelMinimo, categoria],
-    queryFn: () => getWazuhAlerts({ dias, q: busca || undefined, page, limit: PAGE_SIZE, ambiente, ordem: ordem.campo, direcao: ordem.direcao, nivelMinimo, categoria: categoria ?? undefined }),
+    queryKey: ['wazuh', 'alertas', dias, busca, page, ambiente, ordem, nivelMinimo, categoria, criticidade],
+    queryFn: () => getWazuhAlerts({ dias, q: busca || undefined, page, limit: PAGE_SIZE, ambiente, ordem: ordem.campo, direcao: ordem.direcao, nivelMinimo, categoria: categoria ?? undefined, criticidade: criticidade ?? undefined }),
+    refetchInterval: 60_000, retry: false,
+  });
+  const visao = useQuery({
+    queryKey: ['wazuh', 'categorias', dias, nivelMinimo, ambiente],
+    queryFn: () => getWazuhCategorias({ horas: dias * 24, nivelMinimo, ambiente }),
     refetchInterval: 60_000, retry: false,
   });
   // Painel do indexador: mesma janela e nível da tabela. Sem indexador configurado, o painel não aparece.
@@ -83,9 +99,11 @@ export function Wazuh() {
       const cat = a.categoria ? categoriaAlertaPorId(a.categoria) : undefined;
       return criarTarefa({
         titulo: `Investigar alerta: ${campo(a.detalhes.regra)} ${campo(a.detalhes.descricao)}`.slice(0, 200),
-        tipo: 'deteccao-blue', prioridade: prioridadeDoNivel(a.detalhes.nivel),
+        tipo: 'deteccao-blue', prioridade: a.criticidade?.nivel ?? prioridadeDoNivel(a.detalhes.nivel),
         descricao: [`Regra ${campo(a.detalhes.regra)} (nível ${campo(a.detalhes.nivel)})`, `Agente ${campo(a.detalhes.sensor)} · ${rotuloAmbiente(a.ambiente)}`, `Quando ${hora(a.ocorridoEm)}`,
-          `MITRE ${mitreDe(a)}`, `Categoria ${cat?.rotulo ?? '—'} (${cat ? ROTULO_FRENTE[cat.frente] : '—'})`, `Descrição ${campo(a.detalhes.descricao)}`].join('\n'),
+          `MITRE ${mitreDe(a)}`, `Categoria ${cat?.rotulo ?? '—'} (${cat ? ROTULO_FRENTE[cat.frente] : '—'})`, `Descrição ${campo(a.detalhes.descricao)}`,
+          ...(a.detalhes.rota || a.detalhes.app ? [`App ${campo(a.detalhes.app)} · ${campo(a.detalhes.metodo)} ${campo(a.detalhes.rota)} · status ${campo(a.detalhes.status)} · req ${campo(a.detalhes.reqId)}`] : []),
+          ...(a.criticidade ? [`Criticidade revista ${ROTULO_CRITICIDADE[a.criticidade.nivel]}: ${a.criticidade.motivos.join(' ') || 'nível da regra'}`] : [])].join('\n'),
       });
     },
     onSuccess: () => { setTarefaMsg('Tarefa criada. Acompanhe em Achados > Tarefas.'); void qc.invalidateQueries({ queryKey: ['tarefas'] }); },
@@ -224,9 +242,31 @@ export function Wazuh() {
               onChange={(e) => { if (e.value) { setNivelMinimo(e.value); setPage(0); sel.close(); } }} />
             <Dropdown value={dias} options={DIAS} onChange={(e) => { setDias(e.value); setPage(0); }} aria-label="Período dos alertas" />
             <Dropdown value={categoria} options={CATEGORIAS} onChange={(e) => { setCategoria(e.value as string | null); setPage(0); sel.close(); }} showClear placeholder="Toda categoria" aria-label="Categoria dos alertas" />
-            <InputText value={buscaRaw} onChange={(e) => { setBuscaRaw(e.target.value); setPage(0); }} placeholder="Buscar regra, agente ou alvo" aria-label="Buscar alertas Wazuh" />
+            <Dropdown value={criticidade} options={OPCOES_CRIT} onChange={(e) => { setCriticidade(e.value as CriticidadeAlerta | null); setPage(0); sel.close(); }} showClear placeholder="Toda criticidade" aria-label="Criticidade revista" />
+            <InputText value={buscaRaw} onChange={(e) => { setBuscaRaw(e.target.value); setPage(0); }} placeholder="Buscar regra, agente, rota, app ou IP" aria-label="Buscar alertas Wazuh" />
           </div>
         </div>
+        {visao.data && visao.data.total > 0 && (
+          <>
+            <div className="iv-kpis">
+              {CRITICIDADES.map((c) => (
+                <Kpi key={c} label={`Criticidade ${ROTULO_CRITICIDADE[c].toLocaleLowerCase()}`} icon="pi-exclamation-circle" value={visao.data!.porCriticidade?.[c] ?? 0}
+                  tone={(visao.data!.porCriticidade?.[c] ?? 0) > 0 && (c === 'critica' || c === 'alta') ? 'danger' : undefined} active={criticidade === c}
+                  onClick={() => { setCriticidade(criticidade === c ? null : c); setPage(0); sel.close(); }} />
+              ))}
+            </div>
+            <div className="iv-row iv-wrap iv-mt" style={{ gap: '.4rem', marginBottom: '.75rem' }}>
+              {visao.data.categorias.map((c) => (
+                <Button key={c.id} size="small" outlined={categoria !== c.id} severity={c.criticas > 0 ? 'danger' : c.altas > 0 ? 'warning' : 'secondary'}
+                  label={`${c.rotulo} · ${c.total}${c.criticas + c.altas > 0 ? ` (${c.criticas + c.altas} altas/críticas)` : ''}`}
+                  onClick={() => { setCategoria(categoria === c.id ? null : c.id); setPage(0); sel.close(); }} />
+              ))}
+            </div>
+            <p className="iv-muted" style={{ marginTop: 0, fontSize: '.85rem' }}>
+              Criticidade revista: parte do nível da regra do Wazuh e sobe com o contexto (rota sensível respondendo 200 para IP externo, spray, fraude, desligamento de log, proposta de resposta ativa, volume). Nunca rebaixa o nível do Wazuh.
+            </p>
+          </>
+        )}
         {alertas.isError && <Message severity="warn" text="Não foi possível carregar os alertas encaminhados." />}
         <DataTable value={alertas.data?.items ?? []} dataKey="id" lazy paginator rows={PAGE_SIZE}
           first={page * PAGE_SIZE} totalRecords={alertas.data?.total ?? 0} onPage={(e) => setPage(e.page ?? 0)}
@@ -236,6 +276,11 @@ export function Wazuh() {
           rowClassName={(a: WazuhAlert) => (ehCritico(a) ? 'wazuh-linha-critica' : '')}
           emptyMessage="Nenhum alerta encaminhado nesse período." rowHover>
           <Column field="ocorridoEm" header="Quando" sortable sortField="ocorridoEm" body={(a: WazuhAlert) => hora(a.ocorridoEm)} />
+          <Column header="Criticidade" body={(a: WazuhAlert) => a.criticidade ? (
+            <span title={a.criticidade.motivos.join(' ')}><Pill tone={TOM_CRIT[a.criticidade.nivel]} label={ROTULO_CRITICIDADE[a.criticidade.nivel]} />
+              {a.criticidade.nivel !== a.criticidade.base && <div className="iv-muted" style={{ fontSize: '.75rem' }}>revista (Wazuh: {ROTULO_CRITICIDADE[a.criticidade.base].toLocaleLowerCase()})</div>}</span>
+          ) : '—'} />
+          <Column header="Rota / status" body={(a: WazuhAlert) => a.detalhes.rota || a.detalhes.status ? <span className="mono" style={{ fontSize: '.8rem' }}>{campo(a.detalhes.metodo) !== '—' ? `${campo(a.detalhes.metodo)} ` : ''}{campo(a.detalhes.rota)} · {campo(a.detalhes.status)}</span> : '—'} />
           <Column header="Nível" sortable sortField="nivel" body={(a: WazuhAlert) => <Pill label={campo(a.detalhes.nivel)} tone={Number(a.detalhes.nivel) >= 10 ? 'danger' : Number(a.detalhes.nivel) >= 7 ? 'warning' : undefined} />} />
           <Column header="Regra" sortable sortField="regra" body={(a: WazuhAlert) => <span className="mono">{campo(a.detalhes.regra)}</span>} />
           <Column header="Agente / ambiente" sortable sortField="sensor" body={(a: WazuhAlert) => <>{campo(a.detalhes.sensor)}<div className="iv-muted">{rotuloAmbiente(a.ambiente)}</div></>} />
@@ -267,7 +312,9 @@ export function Wazuh() {
       {sel.item && (
         <DetailDrawer {...sel.nav} wide ariaLabel="Detalhe do alerta Wazuh"
           kind={{ icon: 'pi-bell', label: 'Alerta encaminhado' }}
-          status={<Pill label={`Nível ${campo(sel.item.detalhes.nivel)}`} tone={Number(sel.item.detalhes.nivel) >= 10 ? 'danger' : 'warning'} />}
+          status={sel.item.criticidade
+            ? <Pill label={`${ROTULO_CRITICIDADE[sel.item.criticidade.nivel]} · nível ${campo(sel.item.detalhes.nivel)}`} tone={TOM_CRIT[sel.item.criticidade.nivel]} />
+            : <Pill label={`Nível ${campo(sel.item.detalhes.nivel)}`} tone={Number(sel.item.detalhes.nivel) >= 10 ? 'danger' : 'warning'} />}
           title={`${campo(sel.item.detalhes.regra)} · ${campo(sel.item.detalhes.sensor)}`}
           subtitle={`${hora(sel.item.ocorridoEm)} · ${sel.item.fonte} · ${sel.item.alvo ?? 'alvo não informado'}`}>
           <DetailFields items={[
@@ -275,6 +322,18 @@ export function Wazuh() {
             ['Ação normalizada', sel.item.acao], ['Origem', sel.item.ipOrigem ?? '—'],
             ['Serviço', sel.item.servico ?? '—'], ['MITRE', Array.isArray(sel.item.detalhes.mitre) ? sel.item.detalhes.mitre.map((x) => campo((x as Record<string, unknown>).id)).join(', ') : '—'],
           ]} />
+          {sel.item.criticidade && sel.item.criticidade.motivos.length > 0 && (
+            <div className="iv-mt">
+              <h4 style={{ margin: '0 0 .3rem' }}>Por que a criticidade subiu</h4>
+              <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>{sel.item.criticidade.motivos.map((m) => <li key={m}>{m}</li>)}</ul>
+            </div>
+          )}
+          {CAMPOS_EVENTO.some(([k]) => sel.item!.detalhes[k] !== undefined) && (
+            <div className="iv-mt">
+              <h4 style={{ margin: '0 0 .3rem' }}>Campos do evento</h4>
+              <DetailFields items={CAMPOS_EVENTO.filter(([k]) => sel.item!.detalhes[k] !== undefined).map(([k, rotulo]) => [rotulo, valorCampo(sel.item!.detalhes[k])] as [string, string])} />
+            </div>
+          )}
           <div className="iv-row iv-mt" style={{ gap: '.5rem', alignItems: 'center' }}>
             <Button label="Criar tarefa de investigação" icon="pi pi-plus" size="small" onClick={() => { setTarefaMsg(null); novaTarefa.mutate(sel.item!); }} loading={novaTarefa.isPending} />
             {tarefaMsg && <span className="iv-muted">{tarefaMsg}</span>}
