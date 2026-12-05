@@ -103,8 +103,8 @@ export interface CategoriaAlerta extends Classificacao { id: string; rotulo: str
 export const CATEGORIAS_ALERTA: readonly CategoriaAlerta[] = [
   { id: 'resposta-ativa', rotulo: 'Resposta ativa (propostas)', frente: 'secops', plataforma: 'siem', assunto: 'Resposta ativa', faixas: [[100800, 100819]], palavras: ['resposta ativa'] },
   { id: 'transacoes', rotulo: 'Transações e fraude', frente: 'secops', plataforma: 'aplicacao', assunto: 'Fraude e transações', faixas: [[100600, 100612]], palavras: ['pix', 'saque', 'deposito', 'transac'] },
-  { id: 'login-massa', rotulo: 'Login em massa (spray)', frente: 'identidade', plataforma: 'aws', assunto: 'Login e contas dos apps', faixas: [[100680, 100683]], palavras: ['spray', 'login em massa'] },
-  { id: 'login-contas', rotulo: 'Login e contas (Cognito)', frente: 'identidade', plataforma: 'aws', assunto: 'Login e contas dos apps', faixas: [[100640, 100679]], palavras: ['cognito', 'cadastro', 'troca de senha'] },
+  { id: 'login-massa', rotulo: 'Login em massa (spray)', frente: 'identidade', plataforma: 'aws', assunto: 'Login e contas dos apps', faixas: [[100681, 100683]], palavras: ['spray', 'login em massa'] },
+  { id: 'login-contas', rotulo: 'Login e contas (Cognito)', frente: 'identidade', plataforma: 'aws', assunto: 'Login e contas dos apps', faixas: [[100640, 100680]], palavras: ['cognito', 'cadastro', 'troca de senha'] },
   { id: 'aplicacao', rotulo: 'Ataques à aplicação', frente: 'appops', plataforma: 'aplicacao', assunto: 'APIs e aplicação', faixas: [[100620, 100639]], palavras: ['idor', 'varredura', 'localhost', '401', '403'] },
   { id: 'waf', rotulo: 'WAF e borda', frente: 'secops', plataforma: 'aws', assunto: 'WAF e borda', faixas: [[100700, 100709]], palavras: ['waf'] },
   { id: 'aws-identidade', rotulo: 'AWS: identidade e permissões', frente: 'identidade', plataforma: 'aws', assunto: 'Contas, MFA e chaves', faixas: [], palavras: ['mfa', 'root', 'assumerole', 'iam', 'access key', 'consolelogin', 'enumeracao'] },

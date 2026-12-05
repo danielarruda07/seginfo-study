@@ -56,7 +56,7 @@ valores de formulário. Canário seguido, troca de User-Agent e padrão temporal
 investigação, não prova de que o visitante é uma IA.
 
 ## Categorias dos alertas e tarefa de investigação
-Cada alerta encaminhado ganha uma categoria (`CATEGORIAS_ALERTA` em `packages/shared/src/classificacao.ts`): primeiro pela faixa da regra local (resposta ativa 100800-100819, transações 100600-100612, login em massa 100680-100683, login e contas 100640-100679, aplicação 100620-100639, WAF 100700-100709, atividade na conta AWS 100500-100580, exposição 100300-100303), depois por palavras da descrição para as regras padrão do Wazuh (acesso remoto, integridade de arquivos, vulnerabilidades, identidade na AWS). O que não casar vai para Outros. Cada categoria tem frente e plataforma, como os achados.
+Cada alerta encaminhado ganha uma categoria (`CATEGORIAS_ALERTA` em `packages/shared/src/classificacao.ts`): primeiro pela faixa da regra local (resposta ativa 100800-100819, transações 100600-100612, login em massa 100681-100683, login e contas 100640-100680 (100680 é a falha de login do Cognito, pai do spray), aplicação 100620-100639, WAF 100700-100709, atividade na conta AWS 100500-100580, exposição 100300-100303), depois por palavras da descrição para as regras padrão do Wazuh (acesso remoto, integridade de arquivos, vulnerabilidades, identidade na AWS). O que não casar vai para Outros. Cada categoria tem frente e plataforma, como os achados.
 
 - Tela Wazuh: coluna Categoria e filtro (`GET /api/wazuh/alertas?categoria=`; o filtro roda depois da consulta, sobre no máximo 5000 alertas da janela).
 - Meu dia (Achados): resumo das últimas 24 h por categoria (`GET /api/wazuh/categorias?horas=24`).
