@@ -11,7 +11,8 @@ import { InputNumber } from 'primereact/inputnumber';
 import { Checkbox } from 'primereact/checkbox';
 import { Dialog } from 'primereact/dialog';
 import { Button } from 'primereact/button';
-import { analisarColeta, mascararAchado, SLA_DIAS, type SeveridadeAws } from '@seginfo/shared';
+import { analisarColeta, mascararAchado, relatorioDeAchados, SLA_DIAS, type SeveridadeAws } from '@seginfo/shared';
+import { ExportarRelatorio } from '@/components/ExportarRelatorio';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Bar, EmptyState, Kpi, Pill, StatusStrip } from '@/components/InfraKit';
 import {
@@ -236,6 +237,24 @@ function Importar({ areasConhecidas, onFeito }: { areasConhecidas: string[]; onF
   );
 }
 
+function Relatorio() {
+  const lista = useQuery({ queryKey: ['achados'], queryFn: listarAchados, retry: false });
+  const evo = useQuery({ queryKey: ['achados-evolucao'], queryFn: getEvolucao, retry: false });
+  if (lista.isError) return <StatusStrip tone="warn" icon="pi-exclamation-triangle">Não foi possível carregar os achados.</StatusStrip>;
+  if (!lista.data) return <p className="iv-muted">Carregando…</p>;
+  if (lista.data.length === 0) return <EmptyState icon="pi-file" title="Nada para relatar" text="Importe uma varredura na aba Importar." />;
+  const montar = () => relatorioDeAchados(lista.data, Date.now(), (evo.data ?? []).map((p) => p.ponto));
+  return (
+    <div className="iv-col" style={{ gap: '0.8rem' }}>
+      <p className="iv-muted" style={{ margin: 0 }}>
+        Relatório de acompanhamento com a situação, o que está fora do prazo, o que foi corrigido, os riscos aceitos e a evolução.
+        Usa só o que está guardado aqui (sem evidência) e sai marcado como confidencial.
+      </p>
+      <ExportarRelatorio montar={montar} nome="acompanhamento_achados" />
+    </div>
+  );
+}
+
 export function Achados() {
   const qc = useQueryClient();
   const lista = useQuery({ queryKey: ['achados'], queryFn: listarAchados, retry: false });
@@ -249,6 +268,7 @@ export function Achados() {
         <TabPanel header="Meu dia" leftIcon="pi pi-sun mr-2"><MeuDia /></TabPanel>
         <TabPanel header="Achados" leftIcon="pi pi-list mr-2"><Lista /></TabPanel>
         <TabPanel header="Evolução" leftIcon="pi pi-chart-line mr-2"><Evolucao /></TabPanel>
+        <TabPanel header="Relatório" leftIcon="pi pi-file mr-2"><Relatorio /></TabPanel>
         <TabPanel header="Importar" leftIcon="pi pi-upload mr-2"><Importar areasConhecidas={areas} onFeito={feito} /></TabPanel>
       </TabView>
     </div>

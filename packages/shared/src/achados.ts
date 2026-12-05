@@ -4,6 +4,7 @@
  * Guarda só metadados mínimos; a evidência bruta fica fora (a coleta local), e o chamado oficial fica na ferramenta da empresa.
  */
 import type { AchadoAws, SeveridadeAws } from './awsPostura';
+import type { ItemRelatorio, RelatorioExport, SecaoRelatorio } from './relatorioHtml';
 
 export type StatusAchado = 'aberto' | 'em-andamento' | 'corrigido' | 'risco-aceito';
 
@@ -217,4 +218,62 @@ export function meuDia(registros: readonly RegistroAchado[], agora: number, limi
   }
   const sev = { critica: 0, alta: 1, media: 2, baixa: 3 } as const;
   return itens.sort((a, b) => rank[a.motivo] - rank[b.motivo] || sev[a.severidade] - sev[b.severidade] || (a.diasRestantes ?? 0) - (b.diasRestantes ?? 0) || a.chave.localeCompare(b.chave)).slice(0, limite);
+}
+
+// ----------------------------------------------------------------------------- relatório
+
+const dataBr = (s: string | null) => (s ? new Date(s).toLocaleDateString('pt-BR') : '—');
+
+/**
+ * Relatório de acompanhamento (para a gestão ou para anexar a um chamado): onde estamos, o que está fora do prazo,
+ * o que foi corrigido e quais riscos foram aceitos e até quando. Só usa os metadados guardados; não tem evidência.
+ */
+export function relatorioDeAchados(registros: readonly RegistroAchado[], agora: number, evolucao: readonly PontoEvolucao[] = []): RelatorioExport {
+  const ind = indicadores(registros, agora);
+  const emAberto = registros.filter((r) => r.status === 'aberto' || r.status === 'em-andamento');
+  const item = (r: RegistroAchado, detalhe: string): ItemRelatorio => ({ severidade: r.severidade, titulo: r.titulo, local: `${r.area} · ${r.recurso}`, detalhe });
+  const ordem = (a: RegistroAchado, b: RegistroAchado) => SEVS.indexOf(a.severidade) - SEVS.indexOf(b.severidade) || a.chave.localeCompare(b.chave);
+
+  const vencidos = emAberto.filter((r) => situacaoSla(r, agora)?.vencido).sort(ordem);
+  const noPrazo = emAberto.filter((r) => !situacaoSla(r, agora)?.vencido).sort(ordem);
+  const corrigidos = registros.filter((r) => r.status === 'corrigido').sort((a, b) => (b.corrigidoEm ?? '').localeCompare(a.corrigidoEm ?? ''));
+  const aceitos = registros.filter((r) => r.status === 'risco-aceito').sort(ordem);
+
+  const detalheAberto = (r: RegistroAchado) => {
+    const sla = situacaoSla(r, agora);
+    const prazo = sla ? (sla.vencido ? `${-sla.diasRestantes} dia(s) de atraso` : `${sla.diasRestantes} dia(s) para o prazo`) : '';
+    return [prazo, `responsável: ${r.responsavel ?? 'sem responsável'}`, r.ticket ? `chamado: ${r.ticket}` : '', r.reaberturas ? `reaberto ${r.reaberturas}x` : ''].filter(Boolean).join(' · ');
+  };
+
+  const secoes: SecaoRelatorio[] = [
+    {
+      titulo: 'Situação',
+      texto: [
+        `${ind.totalAbertos} achado(s) em aberto, ${ind.vencidos} fora do prazo. Pontuação ${ind.pontuacao} de 100 (relativa ao histórico, não é nota absoluta).`,
+        `Prazos de referência: crítica ${SLA_DIAS.critica} dias, alta ${SLA_DIAS.alta}, média ${SLA_DIAS.media}, baixa ${SLA_DIAS.baixa}, contados da primeira vez em que o achado foi visto.`,
+      ],
+      tabela: {
+        colunas: ['Severidade', 'Em aberto', 'Tempo médio de correção (dias)'],
+        linhas: SEVS.map((s) => [s, ind.abertosPorSeveridade[s], ind.mttrDias[s] ?? '—']),
+      },
+    },
+    { titulo: `Fora do prazo (${vencidos.length})`, itens: vencidos.map((r) => item(r, detalheAberto(r))), texto: vencidos.length ? undefined : ['Nenhum achado fora do prazo.'] },
+    { titulo: `Em aberto, dentro do prazo (${noPrazo.length})`, itens: noPrazo.map((r) => item(r, detalheAberto(r))), texto: noPrazo.length ? undefined : ['Nenhum.'] },
+    { titulo: `Corrigidos (${corrigidos.length})`, tabela: { colunas: ['Achado', 'Severidade', 'Visto em', 'Corrigido em'], linhas: corrigidos.map((r) => [r.titulo, r.severidade, dataBr(r.primeiraVez), dataBr(r.corrigidoEm)]) } },
+    { titulo: `Riscos aceitos (${aceitos.length})`, tabela: { colunas: ['Achado', 'Severidade', 'Aceito até', 'Motivo'], linhas: aceitos.map((r) => [r.titulo, r.severidade, dataBr(r.aceitoAte), r.aceitoMotivo ?? '']) } },
+  ];
+  if (evolucao.length > 0) {
+    secoes.push({
+      titulo: 'Evolução',
+      tabela: { colunas: ['Data', 'Pontuação', 'Críticas', 'Altas', 'Médias', 'Baixas', 'Fora do prazo'], linhas: evolucao.map((p) => [dataBr(p.data), p.pontuacao, p.abertos.critica, p.abertos.alta, p.abertos.media, p.abertos.baixa, p.vencidos]) },
+    });
+  }
+  return {
+    titulo: 'Acompanhamento de achados de segurança',
+    subtitulo: 'Remediação, prazos e evolução',
+    confidencial: true,
+    meta: [['Gerado em', new Date(agora).toLocaleString('pt-BR')], ['Total acompanhado', String(registros.length)]],
+    resumo: { critica: ind.abertosPorSeveridade.critica, alta: ind.abertosPorSeveridade.alta, media: ind.abertosPorSeveridade.media, baixa: ind.abertosPorSeveridade.baixa },
+    secoes,
+  };
 }

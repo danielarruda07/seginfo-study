@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mascararAchado, mascararRecurso, ACEITE_MAX_DIAS, SLA_DIAS, aceitarRisco, chaveAchado, compararVarreduras, expirarAceites, indicadores, iniciarTratamento, meuDia, pontoDeEvolucao, situacaoSla, type AchadoAws, type RegistroAchado } from '@seginfo/shared';
+import { relatorioDeAchados, mascararAchado, mascararRecurso, ACEITE_MAX_DIAS, SLA_DIAS, aceitarRisco, chaveAchado, compararVarreduras, expirarAceites, indicadores, iniciarTratamento, meuDia, pontoDeEvolucao, situacaoSla, type AchadoAws, type RegistroAchado } from '@seginfo/shared';
 
 const DIA = 86_400_000;
 const T0 = Date.parse('2026-11-01T12:00:00Z');
@@ -38,6 +38,24 @@ describe('comparação de varreduras', () => {
     const v2 = compararVarreduras([em, ac], [], T0 + DIA);
     expect(v2.registros.find((r) => r.chave === a.chave)!.status).toBe('corrigido');
     expect(v2.registros.find((r) => r.chave === b.chave)!.status).toBe('risco-aceito');
+  });
+});
+
+describe('relatório de acompanhamento', () => {
+  it('separa fora do prazo, em aberto, corrigidos e aceitos, sem evidência', () => {
+    let regs = compararVarreduras([], [ach('V', 'r1'), ach('N', 'r2', 'baixa'), ach('C', 'r3'), ach('R', 'r4')], T0).registros;
+    regs = regs.map((r) => (r.chave === k('V', 'r1') ? { ...r, primeiraVez: new Date(T0 - 40 * DIA).toISOString() } : r));
+    regs = compararVarreduras(regs, [ach('V', 'r1'), ach('N', 'r2', 'baixa'), ach('R', 'r4')], T0 + DIA).registros; // C corrigido
+    const r4 = regs.find((r) => r.chave === k('R', 'r4'))!;
+    regs = regs.map((r) => (r === r4 ? aceitarRisco(r, T0 + 30 * DIA, 'legado', T0 + DIA).registro! : r));
+    const rel = relatorioDeAchados(regs, T0 + DIA, [pontoDeEvolucao(regs, T0 + DIA)]);
+    const titulos = rel.secoes.map((s) => s.titulo);
+    expect(titulos).toEqual(['Situação', 'Fora do prazo (1)', 'Em aberto, dentro do prazo (1)', 'Corrigidos (1)', 'Riscos aceitos (1)', 'Evolução']);
+    expect(rel.secoes[1].itens![0].detalhe).toContain('de atraso');
+    expect(rel.secoes[4].tabela!.linhas[0]).toContain('legado');
+    expect(rel.confidencial).toBe(true);
+    expect(rel.resumo).toMatchObject({ alta: 1, baixa: 1 });
+    expect(relatorioDeAchados([], T0).secoes.map((s) => s.titulo)).not.toContain('Evolução');
   });
 });
 
