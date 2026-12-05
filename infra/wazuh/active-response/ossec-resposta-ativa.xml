@@ -18,7 +18,7 @@
 <active-response>
   <command>seginfo-propor</command>
   <location>server</location>
-  <rules_group>acao_bloquear_ip,acao_encerrar_sessoes,acao_reter_saque,acao_notificar</rules_group>
+  <rules_group>acao_waf_bloquear_ip,acao_cognito_revogar_sessoes,acao_cognito_desabilitar_usuario,acao_notificar</rules_group>
 </active-response>
 
 <!-- 3) o Wazuh lê as propostas de volta, para virarem alerta e aparecerem no painel -->

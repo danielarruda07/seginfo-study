@@ -19,25 +19,33 @@
   <!-- spray de login ao vivo (regra de login em massa da frente Cognito) -->
   <rule id="100801" level="0">
     <if_sid>100681</if_sid>
-    <description>Resposta ativa: spray de login, propor bloqueio do IP de origem</description>
-    <group>acao_bloquear_ip,</group>
+    <description>Resposta ativa: spray de login, propor bloqueio do IP de origem no WAF</description>
+    <group>acao_waf_bloquear_ip,</group>
   </rule>
 
   <!-- sondagem de IDOR / leitura em massa (ajuste o if_sid para a regra de IDOR que vocês usam) -->
   <!--
   <rule id="100802" level="0">
     <if_sid>100620</if_sid>
-    <description>Resposta ativa: sondagem de IDOR, propor bloqueio do IP</description>
-    <group>acao_bloquear_ip,</group>
+    <description>Resposta ativa: sondagem de IDOR, propor bloqueio do IP no WAF</description>
+    <group>acao_waf_bloquear_ip,</group>
   </rule>
   -->
 
-  <!-- login com sucesso depois de muitas falhas: propor encerrar as sessões da conta -->
+  <!-- login com sucesso depois de muitas falhas: propor derrubar as sessões do usuário no Cognito -->
   <!--
   <rule id="100803" level="0">
     <if_sid>COLOQUE_O_ID_DA_REGRA</if_sid>
-    <description>Resposta ativa: login suspeito, propor encerrar sessões</description>
-    <group>acao_encerrar_sessoes,</group>
+    <description>Resposta ativa: login suspeito, propor derrubar sessões no Cognito</description>
+    <group>acao_cognito_revogar_sessoes,</group>
+  </rule>
+  -->
+  <!-- conta com sinais fortes de tomada (ATO confirmada): propor desabilitar o usuário no Cognito (sempre com aprovação) -->
+  <!--
+  <rule id="100804" level="0">
+    <if_sid>COLOQUE_O_ID_DA_REGRA</if_sid>
+    <description>Resposta ativa: conta suspeita de tomada, propor desabilitar usuário no Cognito</description>
+    <group>acao_cognito_desabilitar_usuario,</group>
   </rule>
   -->
 

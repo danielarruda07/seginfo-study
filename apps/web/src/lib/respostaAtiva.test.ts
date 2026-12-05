@@ -30,7 +30,7 @@ describe('validação de IP para bloqueio', () => {
 });
 
 describe('decisão de autonomia', () => {
-  const ev = { acao: 'bloquear-ip' as const, ip: '8.8.4.4', confianca: 'alta' as const };
+  const ev = { acao: 'waf-bloquear-ip' as const, ip: '8.8.4.4', confianca: 'alta' as const };
 
   it('sem configuração, tudo é só sugestão', () => {
     const d = decidir(ev, pol());
@@ -38,42 +38,55 @@ describe('decisão de autonomia', () => {
     expect(d.executaSozinho).toBe(false);
   });
   it('bloqueio de IP automático só com confiança alta', () => {
-    const p = pol({ nivelPorAcao: { 'bloquear-ip': 'automatico' } });
+    const p = pol({ nivelPorAcao: { 'waf-bloquear-ip': 'automatico' } });
     expect(decidir(ev, p).executaSozinho).toBe(true);
     const d = decidir({ ...ev, confianca: 'media' }, p);
     expect(d.nivel).toBe('aprovar');
     expect(d.exigeAprovacao).toBe(true);
   });
   it('disjuntor: acima do limite por hora volta a pedir aprovação', () => {
-    const p = pol({ nivelPorAcao: { 'bloquear-ip': 'automatico' }, maxBloqueiosPorHora: 5 });
+    const p = pol({ nivelPorAcao: { 'waf-bloquear-ip': 'automatico' }, maxBloqueiosPorHora: 5 });
     expect(decidir(ev, p, 4).executaSozinho).toBe(true);
     expect(decidir(ev, p, 5).nivel).toBe('aprovar');
   });
   it('IP interno ou protegido nunca é bloqueado, nem manualmente', () => {
-    const p = pol({ nivelPorAcao: { 'bloquear-ip': 'automatico' }, ipsProtegidos: ['8.8.4.0/24'] });
+    const p = pol({ nivelPorAcao: { 'waf-bloquear-ip': 'automatico' }, ipsProtegidos: ['8.8.4.0/24'] });
     expect(decidir({ ...ev, ip: '10.1.1.1' }, p).nivel).toBe('observar');
     const d = decidir(ev, p);
     expect(d.nivel).toBe('observar');
     expect(d.recusadoPor).toEqual(['ip-protegido']);
   });
-  it('ação que mexe em dinheiro nunca é automática, mesmo configurada', () => {
-    const tudo: PoliticaResposta = pol({ nivelPorAcao: { 'reter-saque': 'automatico', 'bloquear-conta': 'automatico', estornar: 'automatico', 'encerrar-sessoes': 'automatico' } });
-    expect(decidir({ acao: 'reter-saque', confianca: 'alta' }, tudo).nivel).toBe('aprovar');
-    expect(decidir({ acao: 'bloquear-conta', confianca: 'alta' }, tudo).nivel).toBe('aprovar');
-    expect(decidir({ acao: 'estornar', confianca: 'alta' }, tudo).nivel).toBe('sugerir');
-    expect(decidir({ acao: 'encerrar-sessoes', confianca: 'alta' }, tudo).nivel).toBe('aprovar');
+  it('o catálogo só tem controles técnicos (nada de saque, estorno ou conta financeira)', () => {
+    expect(Object.keys(ACOES).sort()).toEqual(['cognito-desabilitar-usuario', 'cognito-revogar-sessoes', 'notificar', 'waf-bloquear-ip']);
+  });
+  const uev = { usuario: '3f2a9c1e-1111-4222-8333-444455556666', poolId: 'us-east-2_AbC123xyz', confianca: 'alta' as const };
+  it('desabilitar usuário no Cognito nunca é automático, mesmo configurado', () => {
+    const p = pol({ nivelPorAcao: { 'cognito-desabilitar-usuario': 'automatico' } });
+    expect(decidir({ acao: 'cognito-desabilitar-usuario', ...uev }, p).nivel).toBe('aprovar');
+  });
+  it('derrubar sessões pode ser automático com confiança alta; com média pede aprovação', () => {
+    const p = pol({ nivelPorAcao: { 'cognito-revogar-sessoes': 'automatico' } });
+    expect(decidir({ acao: 'cognito-revogar-sessoes', ...uev }, p).executaSozinho).toBe(true);
+    expect(decidir({ acao: 'cognito-revogar-sessoes', ...uev, confianca: 'media' }, p).nivel).toBe('aprovar');
+  });
+  it('recusa usuário ou pool inválido e usuário protegido', () => {
+    const p = pol({ nivelPorAcao: { 'cognito-revogar-sessoes': 'automatico' }, usuariosProtegidos: ['svc-monitor'] });
+    expect(decidir({ acao: 'cognito-revogar-sessoes', ...uev, usuario: 'a; rm -rf /' }, p).recusadoPor).toEqual(['usuario-invalido']);
+    expect(decidir({ acao: 'cognito-revogar-sessoes', ...uev, usuario: '' }, p).recusadoPor).toEqual(['usuario-invalido']);
+    expect(decidir({ acao: 'cognito-revogar-sessoes', ...uev, poolId: 'x y' }, p).recusadoPor).toEqual(['pool-invalido']);
+    expect(decidir({ acao: 'cognito-revogar-sessoes', ...uev, usuario: 'SVC-Monitor' }, p).recusadoPor).toEqual(['usuario-protegido']);
   });
   it('chave geral desliga tudo', () => {
-    const p = pol({ nivelPorAcao: { 'bloquear-ip': 'automatico' }, killSwitch: true });
+    const p = pol({ nivelPorAcao: { 'waf-bloquear-ip': 'automatico' }, killSwitch: true });
     const d = decidir(ev, p);
     expect(d.nivel).toBe('observar');
     expect(d.recusadoPor).toEqual(['kill-switch']);
   });
   it('o tempo do bloqueio nunca passa do teto da ação', () => {
-    expect(decidir(ev, pol({ ttlPadraoMin: 99999 })).ttlMin).toBe(ACOES['bloquear-ip'].ttlMaxMin);
+    expect(decidir(ev, pol({ ttlPadraoMin: 99999 })).ttlMin).toBe(ACOES['waf-bloquear-ip'].ttlMaxMin);
     expect(decidir({ acao: 'notificar', confianca: 'baixa' }, pol()).ttlMin).toBeNull();
   });
-  it('nenhuma ação que toca dinheiro tem teto automático', () => {
-    for (const a of Object.values(ACOES)) if (a.tocaDinheiro) expect(a.nivelMaximo).not.toBe('automatico');
+  it('nenhuma ação que tira acesso de cliente tem teto automático', () => {
+    for (const a of Object.values(ACOES)) if (a.afetaCliente) expect(a.nivelMaximo).not.toBe('automatico');
   });
 });

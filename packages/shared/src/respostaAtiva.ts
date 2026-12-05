@@ -2,21 +2,26 @@
  * Política de resposta ativa: dado um evento de segurança, decide O QUE pode ser feito e COM QUE AUTONOMIA.
  * Funções puras. Não executa nada: quem executa (Wazuh, agente do app) consulta esta política antes.
  *
- * Princípio bancário: automatize só o que é reversível e não mexe em dinheiro. O resto fica sempre
- * em "sugerir" ou "aprovar" (um humano decide). Cada trava abaixo é testada.
+ * Princípio: a segurança só opera controles técnicos (WAF, Cognito). Automatize só o que é reversível e não
+ * tira acesso de cliente real; o resto fica em "aprovar" (um humano decide). Cada trava abaixo é testada.
  */
 
 export type NivelResposta = 'observar' | 'sugerir' | 'aprovar' | 'automatico';
 const ORDEM: readonly NivelResposta[] = ['observar', 'sugerir', 'aprovar', 'automatico'];
 export const minNivel = (a: NivelResposta, b: NivelResposta): NivelResposta => (ORDEM.indexOf(a) <= ORDEM.indexOf(b) ? a : b);
 
-export type AcaoResposta = 'notificar' | 'bloquear-ip' | 'encerrar-sessoes' | 'reter-saque' | 'bloquear-conta' | 'estornar';
+/**
+ * Só controles de TECNOLOGIA que a segurança pode operar: WAF e Cognito. Nada aqui mexe em saldo, saque,
+ * estorno ou cadastro financeiro; isso é da operação do negócio e a segurança apenas AVISA (`notificar`).
+ */
+export type AcaoResposta = 'notificar' | 'waf-bloquear-ip' | 'cognito-revogar-sessoes' | 'cognito-desabilitar-usuario';
 
 export interface DefAcao {
   rotulo: string;
-  reversivel: boolean;
-  /** Mexe em saldo, saque ou conta de cliente: nunca roda sem aprovação humana. */
-  tocaDinheiro: boolean;
+  /** Como desfazer. */
+  desfazer: string;
+  /** Tira o acesso de um cliente real (pode ser falso positivo): nunca roda sem aprovação humana. */
+  afetaCliente: boolean;
   /** Teto de autonomia, não importa o que a configuração peça. */
   nivelMaximo: NivelResposta;
   /** Duração máxima em minutos (null = não se aplica). */
@@ -24,13 +29,21 @@ export interface DefAcao {
 }
 
 export const ACOES: Record<AcaoResposta, DefAcao> = {
-  'notificar': { rotulo: 'Avisar a equipe', reversivel: true, tocaDinheiro: false, nivelMaximo: 'automatico', ttlMaxMin: null },
-  'bloquear-ip': { rotulo: 'Bloquear IP por tempo limitado', reversivel: true, tocaDinheiro: false, nivelMaximo: 'automatico', ttlMaxMin: 1440 },
-  'encerrar-sessoes': { rotulo: 'Encerrar as sessões de uma conta', reversivel: false, tocaDinheiro: false, nivelMaximo: 'aprovar', ttlMaxMin: null },
-  'reter-saque': { rotulo: 'Reter saque para revisão', reversivel: true, tocaDinheiro: true, nivelMaximo: 'aprovar', ttlMaxMin: 1440 },
-  'bloquear-conta': { rotulo: 'Bloquear a conta do cliente', reversivel: true, tocaDinheiro: true, nivelMaximo: 'aprovar', ttlMaxMin: null },
-  'estornar': { rotulo: 'Estornar transação', reversivel: false, tocaDinheiro: true, nivelMaximo: 'sugerir', ttlMaxMin: null },
+  'notificar': { rotulo: 'Avisar a equipe', desfazer: 'Nada a desfazer.', afetaCliente: false, nivelMaximo: 'automatico', ttlMaxMin: null },
+  'waf-bloquear-ip': { rotulo: 'Bloquear IP no WAF por tempo limitado', desfazer: 'Remover o IP do IP set do WAF (some sozinho no fim do prazo).', afetaCliente: false, nivelMaximo: 'automatico', ttlMaxMin: 1440 },
+  'cognito-revogar-sessoes': { rotulo: 'Derrubar as sessões do usuário no Cognito (global sign-out)', desfazer: 'O usuário entra de novo com a senha.', afetaCliente: false, nivelMaximo: 'automatico', ttlMaxMin: null },
+  'cognito-desabilitar-usuario': { rotulo: 'Desabilitar o usuário no Cognito', desfazer: 'AdminEnableUser reativa o usuário.', afetaCliente: true, nivelMaximo: 'aprovar', ttlMaxMin: null },
 };
+
+/** Ações que exigem um IP público válido. */
+export const ACOES_COM_IP: readonly AcaoResposta[] = ['waf-bloquear-ip'];
+/** Ações que exigem um usuário Cognito válido. */
+export const ACOES_COM_USUARIO: readonly AcaoResposta[] = ['cognito-revogar-sessoes', 'cognito-desabilitar-usuario'];
+
+/** Id de user pool do Cognito, ex.: us-east-2_AbC123xyz. */
+export const validarPoolId = (s: string): boolean => /^[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]{4,32}$/.test(s);
+/** Nome de usuário do Cognito: sub (UUID) ou texto simples. Sem espaço, aspas, barra ou caractere de shell. */
+export const validarUsuarioCognito = (s: string): boolean => /^[A-Za-z0-9_.@+-]{1,128}$/.test(s);
 
 // ----------------------------------------------------------------------------- validação de IP
 
@@ -85,6 +98,8 @@ export interface PoliticaResposta {
   nivelPorAcao: Partial<Record<AcaoResposta, NivelResposta>>;
   /** IPs ou CIDRs IPv4 que nunca são bloqueados (equipe, parceiros, a própria infraestrutura). */
   ipsProtegidos: readonly string[];
+  /** Usuários do Cognito que nunca são derrubados nem desabilitados (contas de serviço, de teste, da equipe). */
+  usuariosProtegidos?: readonly string[];
   /** Disjuntor: acima disso por hora, o automático volta a pedir aprovação. */
   maxBloqueiosPorHora: number;
   ttlPadraoMin: number;
@@ -95,6 +110,9 @@ export interface PoliticaResposta {
 export interface EventoResposta {
   acao: AcaoResposta;
   ip?: string;
+  /** Usuário Cognito (sub ou username) e o pool dele, para as ações cognito-*. */
+  usuario?: string;
+  poolId?: string;
   confianca: 'baixa' | 'media' | 'alta';
 }
 
@@ -120,10 +138,16 @@ export function decidir(ev: EventoResposta, pol: PoliticaResposta, bloqueiosNaUl
   if (pol.killSwitch) { motivos.push('Chave geral desligada: só observa.'); return montar('observar', ['kill-switch']); }
 
   let nivel = minNivel(pol.nivelPorAcao[ev.acao] ?? 'sugerir', def.nivelMaximo);
-  if (def.tocaDinheiro && nivel === 'automatico') nivel = 'aprovar'; // nunca automático com dinheiro, mesmo que o teto mude
-  if (ev.acao === 'bloquear-ip') {
+  if (def.afetaCliente && nivel === 'automatico') nivel = 'aprovar'; // nunca automático se tira acesso de cliente, mesmo que o teto mude
+  if (ACOES_COM_IP.includes(ev.acao)) {
     const v = validarIpBloqueio(ev.ip ?? '', pol.ipsProtegidos);
     if (!v.ok) { motivos.push(`IP não pode ser bloqueado (${v.motivo}).`); return montar('observar', [v.motivo as string]); }
+  }
+  if (ACOES_COM_USUARIO.includes(ev.acao)) {
+    const u = ev.usuario ?? '';
+    if (!validarUsuarioCognito(u)) { motivos.push('Usuário inválido para a ação.'); return montar('observar', ['usuario-invalido']); }
+    if (ev.poolId !== undefined && !validarPoolId(ev.poolId)) { motivos.push('Id do user pool inválido.'); return montar('observar', ['pool-invalido']); }
+    if ((pol.usuariosProtegidos ?? []).some((p) => p.toLowerCase() === u.toLowerCase())) { motivos.push('Usuário protegido: não é alvo de resposta.'); return montar('observar', ['usuario-protegido']); }
   }
   if (nivel === 'automatico') {
     if (ev.confianca !== 'alta') { nivel = 'aprovar'; motivos.push('Confiança não é alta: um humano decide.'); }

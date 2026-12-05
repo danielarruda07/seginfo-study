@@ -13,6 +13,7 @@ Segurança:
 import ipaddress
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -22,10 +23,17 @@ TTL_PADRAO_MIN = 60
 # grupo na regra -> ação do catálogo (packages/shared/src/respostaAtiva.ts)
 ACOES = {
     "acao_notificar": "notificar",
-    "acao_bloquear_ip": "bloquear-ip",
-    "acao_encerrar_sessoes": "encerrar-sessoes",
-    "acao_reter_saque": "reter-saque",
+    "acao_waf_bloquear_ip": "waf-bloquear-ip",
+    "acao_cognito_revogar_sessoes": "cognito-revogar-sessoes",
+    "acao_cognito_desabilitar_usuario": "cognito-desabilitar-usuario",
 }
+ACOES_COM_USUARIO = ("cognito-revogar-sessoes", "cognito-desabilitar-usuario")
+RE_USUARIO = re.compile(r"^[A-Za-z0-9_.@+-]{1,128}$")
+RE_POOL = re.compile(r"^[a-z]{2}-[a-z]+-\d_[A-Za-z0-9]{4,32}$")
+
+
+def texto_valido(valor, padrao):
+    return valor if isinstance(valor, str) and padrao.match(valor) else None
 
 
 def ip_publico(texto):
@@ -53,18 +61,26 @@ def montar(alerta):
     dados = alerta.get("data") or {}
     dex = dados.get("dex") if isinstance(dados.get("dex"), dict) else {}
     ip = ip_publico(primeiro(dados, "srcip", "ip", "src_ip") or primeiro(dex, "ip") or "")
-    if acao == "bloquear-ip" and ip is None:
+    if acao == "waf-bloquear-ip" and ip is None:
         return None  # sem IP público válido não há o que propor
+    usuario = pool = None
+    if acao in ACOES_COM_USUARIO:
+        usuario = texto_valido(primeiro(dex, "user_id", "username") or primeiro(dados, "user_id", "username", "userName"), RE_USUARIO)
+        pool = texto_valido(primeiro(dex, "user_pool_id") or primeiro(dados, "userPoolId", "user_pool_id"), RE_POOL)
+        if usuario is None:
+            return None  # sem usuário válido não há o que propor
     return {
         "seginfo_resposta": {
             "estado": "proposta",
             "acao": acao,
             "ip": ip,
+            "usuario": usuario,
+            "pool_id": pool,
             "regra_id": str(regra.get("id", "")),
             "regra_nivel": regra.get("level"),
             "descricao": str(regra.get("description", ""))[:200],
             "agente": str((alerta.get("agent") or {}).get("name", ""))[:80],
-            "ttl_min": TTL_PADRAO_MIN if acao == "bloquear-ip" else None,
+            "ttl_min": TTL_PADRAO_MIN if acao == "waf-bloquear-ip" else None,
             "quando": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
     }
