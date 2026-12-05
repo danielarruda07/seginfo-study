@@ -754,6 +754,8 @@ model AchadoRemediacao {
   origem       String    @default("") // de onde veio (ex.: pentest-2026-12, varredura)
   nota         String    @default("") // observação curta (sem evidência bruta)
   frameworks   String[]  @default([]) // ex.: CIS-1.4, T1530
+  confianca    String    @default("confirmado") // confirmado | a-validar | descartado
+  severidadeManual Boolean @default(false) // severidade ajustada por analise: a varredura nao sobrescreve
 
   @@unique([usuarioId, chave])
   @@index([usuarioId, status])

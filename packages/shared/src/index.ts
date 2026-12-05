@@ -487,3 +487,4 @@ export * from './tarefasSeguranca';
 export * from './agentes';
 export * from './versao';
 export * from './relatorioHtml';
+export * from './analiseSeguranca';

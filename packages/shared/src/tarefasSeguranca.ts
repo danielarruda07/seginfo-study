@@ -27,11 +27,13 @@ const DIA = 86_400_000;
 
 /** Tarefa de correção de um achado em aberto. O prazo segue o SLA da severidade, contado da primeira vez que foi visto. */
 export function tarefaDoAchado(r: RegistroAchado): NovaTarefa | null {
-  if (r.status === 'corrigido' || r.status === 'risco-aceito') return null;
+  if (r.status === 'corrigido' || r.status === 'risco-aceito' || r.confianca === 'descartado') return null;
+  // Hipótese ainda não provada: a primeira tarefa é validar, não corrigir.
+  const hipotese = r.confianca === 'a-validar';
   return {
-    titulo: `Corrigir: ${r.titulo}`.slice(0, 300),
-    descricao: `${r.area} · ${r.recurso}${r.nota ? `\n${r.nota}` : ''}`.slice(0, 2000),
-    tipo: 'correcao',
+    titulo: `${hipotese ? 'Validar hipótese' : 'Corrigir'}: ${r.titulo}`.slice(0, 300),
+    descricao: `${hipotese ? 'Hipótese de análise: provar ou descartar antes de corrigir. Ao concluir, marque a confiança do achado como confirmado ou descartado.\n' : ''}${r.area} · ${r.recurso}${r.nota ? `\n${r.nota}` : ''}`.slice(0, 2000),
+    tipo: hipotese ? 'teste-red' : 'correcao',
     prioridade: r.severidade,
     achadoChave: r.chave,
     origemChave: `achado:${r.chave}`,
@@ -101,6 +103,9 @@ export const ConsolidadoInSchema = z.object({
     ticket: z.string().trim().max(80).nullish(),
     nota: z.string().trim().max(2000).default(''),
     frameworks: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+    /** Sem o campo, a confiança atual é mantida (ou "confirmado" para achado novo). */
+    confianca: z.enum(['confirmado', 'a-validar', 'descartado']).optional(),
+    severidadeManual: z.boolean().optional(),
   })).max(2000).default([]),
   tarefas: z.array(z.object({
     titulo: z.string().trim().min(1).max(300),

@@ -30,7 +30,7 @@ vi.mock('./db.js', () => {
 });
 import { registerAchadosRoutes } from './achados.js';
 
-const a = (id: string, recurso: string, severidade = 'alta', area = 'WAF') => ({ id, severidade, area, recurso, titulo: `T ${id}` });
+const a = (id: string, recurso: string, severidade = 'alta', area = 'WAF') => ({ id: id.includes(':') ? id : `coleta:${id}`, severidade, area, recurso, titulo: `T ${id}` });
 const montar = async (dono = 'dono') => {
   const app = Fastify();
   app.addHook('preHandler', async (r) => { (r as any).usuarioId = dono; });
@@ -50,7 +50,7 @@ describe('achados: varredura', () => {
     const r2 = await importar(app, { achados: [a('A', 'r1')] });
     expect(r2.json()).toMatchObject({ novos: 0, persistentes: 1, corrigidos: 1 });
     const lista = (await app.inject('/api/achados')).json();
-    expect(lista.find((x: Linha) => x.chave === 'B|r2').status).toBe('corrigido');
+    expect(lista.find((x: Linha) => x.chave === 'coleta:B|r2').status).toBe('corrigido');
     expect((await app.inject('/api/achados/evolucao')).json()).toHaveLength(2);
     await app.close();
   });
@@ -110,5 +110,58 @@ describe('achados: tratamento e dono dos dados', () => {
     expect(p.indicadores.abertosPorSeveridade).toMatchObject({ critica: 1, baixa: 1 });
     expect(p.meuDia.map((i: Linha) => i.motivo)).toEqual(['vence-em-7-dias']); // crítico tem prazo de 7 dias; o baixo não entra
     await app.close();
+  });
+});
+
+describe('achados: cada fonte só fecha o que é dela', () => {
+  it('recusa achado cujo id não começa pela fonte', async () => {
+    const app = await montar();
+    const r = await importar(app, { fonte: 'prowler', achados: [a('coleta:X', 'r1')] });
+    expect(r.statusCode).toBe(400);
+    await app.close();
+  });
+  it('Prowler completo não corrige achado da coleta nem de documento', async () => {
+    const app = await montar();
+    await importar(app, { fonte: 'coleta', achados: [a('coleta:A', 'r1')] });
+    await importar(app, { fonte: 'prowler', achados: [a('prowler:P', 'r9')] });
+    const r = await importar(app, { fonte: 'prowler', achados: [a('prowler:Q', 'r8')] });
+    expect(r.json()).toMatchObject({ novos: 1, corrigidos: 1 });
+    const lista = (await app.inject('/api/achados')).json();
+    expect(lista.find((x: Linha) => x.chave === 'coleta:A|r1').status).toBe('aberto');
+    expect(lista.find((x: Linha) => x.chave === 'prowler:P|r9').status).toBe('corrigido');
+    await app.close();
+  });
+  it('guarda a nota só em achado novo; não sobrescreve a de quem já está em acompanhamento', async () => {
+    const app = await montar();
+    await importar(app, { fonte: 'prowler', achados: [{ ...a('prowler:P', 'r1'), nota: 'primeira', frameworks: ['T1530'] }] });
+    await importar(app, { fonte: 'prowler', achados: [{ ...a('prowler:P', 'r1'), nota: 'segunda' }] });
+    const [x] = (await app.inject('/api/achados')).json() as Linha[];
+    expect(x).toMatchObject({ nota: 'primeira', frameworks: ['T1530'] });
+    await app.close();
+  });
+});
+
+describe('achados: confiança (hipótese)', () => {
+  it('marca descartado com justificativa na nota; valor fora da lista é recusado', async () => {
+    const app = await montar();
+    await importar(app, { achados: [a('A', 'r1')] });
+    const id = (await app.inject('/api/achados')).json()[0].id;
+    expect((await app.inject({ method: 'POST', url: `/api/achados/${id}/confianca`, payload: { confianca: 'talvez' } })).statusCode).toBe(400);
+    const r = await app.inject({ method: 'POST', url: `/api/achados/${id}/confianca`, payload: { confianca: 'descartado', nota: 'código valida HMAC' } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ confianca: 'descartado', sla: null });
+    expect(r.json().nota).toContain('Descartado em');
+    expect(r.json().nota).toContain('código valida HMAC');
+    const p = (await app.inject('/api/achados/painel')).json();
+    expect(p.indicadores.totalAbertos).toBe(0);
+    await app.close();
+  });
+  it('outro usuário não muda a confiança', async () => {
+    const dono = await montar('dono');
+    await importar(dono, { achados: [a('A', 'r1')] });
+    const id = (await dono.inject('/api/achados')).json()[0].id;
+    const outro = await montar('outro');
+    expect((await outro.inject({ method: 'POST', url: `/api/achados/${id}/confianca`, payload: { confianca: 'descartado' } })).statusCode).toBe(404);
+    await dono.close(); await outro.close();
   });
 });

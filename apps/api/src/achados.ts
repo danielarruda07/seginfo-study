@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { aceitarRisco, compararVarreduras, expirarAceites, indicadores, iniciarTratamento, meuDia, pontoDeEvolucao, situacaoSla, type AchadoAws, type RegistroAchado, type SeveridadeAws } from '@seginfo/shared';
+import {
+  aceitarRisco, chaveAchado, compararVarreduras, CONFIANCAS, expirarAceites, indicadores, iniciarTratamento, meuDia, pontoDeEvolucao, ROTULO_CONFIANCA, situacaoSla,
+  type AchadoAws, type Confianca, type RegistroAchado, type SeveridadeAws,
+} from '@seginfo/shared';
 import type { AuthedRequest } from './auth.js';
 import { prisma } from './db.js';
 
@@ -18,8 +21,14 @@ const AchadoIn = z.object({
   area: z.string().trim().min(1).max(60),
   recurso: z.string().trim().min(1).max(200),
   titulo: z.string().trim().min(1).max(300),
+  /** Só vai para achado novo ou reaberto (ou sem nota): a nota de um achado em acompanhamento não é sobrescrita. */
+  nota: z.string().trim().max(2000).optional(),
+  frameworks: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
 });
+/** Cada varredura só fecha o que a própria fonte produz: o id de todo achado começa por "<fonte>:". */
+const FONTES_VARREDURA = ['coleta', 'prowler'] as const;
 const VarreduraIn = z.object({
+  fonte: z.enum(FONTES_VARREDURA).default('coleta'),
   origem: z.string().trim().min(1).max(40).default('aws'),
   /** Áreas que esta varredura cobriu. Sem isto, tudo que não aparecer é dado como corrigido. */
   areas: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
@@ -28,14 +37,16 @@ const VarreduraIn = z.object({
   confirmarVazio: z.boolean().default(false),
 });
 const TratarIn = z.object({ responsavel: z.string().trim().max(80).nullish(), ticket: z.string().trim().max(80).nullish() });
+const ConfiancaIn = z.object({ confianca: z.enum(CONFIANCAS), nota: z.string().trim().max(500).optional() });
 const AceitarIn = z.object({ ate: z.string().datetime(), motivo: z.string().trim().min(1).max(500) });
 
 type Linha = {
   chave: string; severidade: string; area: string; recurso: string; titulo: string; status: string;
   primeiraVez: Date; ultimaVez: Date; corrigidoEm: Date | null; reaberturas: number;
   responsavel: string | null; ticket: string | null; aceitoAte: Date | null; aceitoMotivo: string | null;
-  origem?: string; nota?: string; frameworks?: string[];
+  origem?: string; nota?: string; frameworks?: string[]; confianca?: string; severidadeManual?: boolean;
 };
+const confiancaDe = (v: string | undefined): Confianca => ((CONFIANCAS as readonly string[]).includes(v ?? '') ? (v as Confianca) : 'confirmado');
 const d = (x: Date | null) => (x ? x.toISOString() : null);
 
 export const paraRegistro = (l: Linha): RegistroAchado => ({
@@ -43,6 +54,7 @@ export const paraRegistro = (l: Linha): RegistroAchado => ({
   primeiraVez: l.primeiraVez.toISOString(), ultimaVez: l.ultimaVez.toISOString(), corrigidoEm: d(l.corrigidoEm), reaberturas: l.reaberturas,
   responsavel: l.responsavel, ticket: l.ticket, aceitoAte: d(l.aceitoAte), aceitoMotivo: l.aceitoMotivo,
   origem: l.origem ?? '', nota: l.nota ?? '', frameworks: l.frameworks ?? [],
+  confianca: confiancaDe(l.confianca), severidadeManual: l.severidadeManual ?? false,
 });
 
 export const paraDados = (r: RegistroAchado) => ({
@@ -51,6 +63,7 @@ export const paraDados = (r: RegistroAchado) => ({
   reaberturas: r.reaberturas, responsavel: r.responsavel, ticket: r.ticket,
   aceitoAte: r.aceitoAte ? new Date(r.aceitoAte) : null, aceitoMotivo: r.aceitoMotivo,
   origem: r.origem ?? '', nota: r.nota ?? '', frameworks: r.frameworks ?? [],
+  confianca: r.confianca ?? 'confirmado', severidadeManual: r.severidadeManual ?? false,
 });
 
 const carregar = async (usuarioId: string): Promise<RegistroAchado[]> =>
@@ -64,11 +77,24 @@ export function registerAchadosRoutes(app: FastifyInstance) {
     if (b.data.achados.length === 0 && !b.data.confirmarVazio) {
       return reply.code(400).send({ error: 'A varredura veio sem achados. Se é isso mesmo, confirme; senão a coleta pode ter falhado.' });
     }
+    const prefixo = `${b.data.fonte}:`;
+    if (b.data.achados.some((a) => !a.id.startsWith(prefixo))) {
+      return reply.code(400).send({ error: `Todo achado desta varredura precisa ter id começando por "${prefixo}".` });
+    }
     const usuarioId = (req as AuthedRequest).usuarioId;
     const agora = Date.now();
-    const achados: AchadoAws[] = b.data.achados.map((a) => ({ ...a, evidencia: '', correcao: '' }));
+    const achados: AchadoAws[] = b.data.achados.map(({ nota: _n, frameworks: _f, ...a }) => ({ ...a, evidencia: '', correcao: '' }));
     const antes = expirarAceites(await carregar(usuarioId), agora);
-    const { registros, diff } = compararVarreduras(antes, achados, agora, b.data.areas);
+    const comparado = compararVarreduras(antes, achados, agora, b.data.areas, prefixo);
+    const { diff } = comparado;
+    // Nota e referências da varredura entram só no que é novo, reaberto ou ainda sem nota.
+    const extra = new Map(b.data.achados.map((a) => [chaveAchado(a), a]));
+    const recebemNota = new Set([...diff.novos, ...diff.reabertos]);
+    const registros = comparado.registros.map((r) => {
+      const e = extra.get(r.chave);
+      if (!e || (!recebemNota.has(r.chave) && r.nota)) return r;
+      return { ...r, nota: e.nota ?? r.nota, frameworks: e.frameworks?.length ? e.frameworks : r.frameworks, origem: r.origem || b.data.origem };
+    });
     const ponto = pontoDeEvolucao(registros, agora);
     await prisma.$transaction([
       ...registros.map((r) => prisma.achadoRemediacao.upsert({
@@ -126,6 +152,19 @@ export function registerAchadosRoutes(app: FastifyInstance) {
     if (!b.success) return reply.code(400).send({ error: 'Informe o prazo (data e hora) e o motivo.' });
     const { id } = req.params as { id: string };
     const r = await mudar((req as AuthedRequest).usuarioId, id, (x) => aceitarRisco(x, Date.parse(b.data.ate), b.data.motivo, Date.now()));
+    return reply.code(r.codigo).send(r.corpo);
+  });
+
+  /** Hipótese confirmada ou descartada depois do teste. A justificativa vai para a nota do achado. */
+  app.post('/api/achados/:id/confianca', async (req, reply) => {
+    const b = ConfiancaIn.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ error: 'Escolha confirmado, a validar ou descartado.' });
+    const { id } = req.params as { id: string };
+    const quando = new Date().toLocaleDateString('pt-BR');
+    const r = await mudar((req as AuthedRequest).usuarioId, id, (x) => ({
+      ok: true,
+      registro: { ...x, confianca: b.data.confianca, nota: b.data.nota ? `${x.nota ? `${x.nota}\n` : ''}${ROTULO_CONFIANCA[b.data.confianca]} em ${quando}: ${b.data.nota}`.slice(-2000) : x.nota },
+    }));
     return reply.code(r.codigo).send(r.corpo);
   });
 

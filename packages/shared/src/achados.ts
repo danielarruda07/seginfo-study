@@ -31,7 +31,19 @@ export interface RegistroAchado {
   nota?: string;
   /** Referências (ex.: CIS-1.4, T1530). */
   frameworks?: string[];
+  /** "a-validar" = hipótese de análise ainda não provada; "descartado" = hipótese derrubada (não conta como aberto). */
+  confianca?: Confianca;
+  /** Severidade ajustada por análise: a varredura não a sobrescreve. */
+  severidadeManual?: boolean;
 }
+
+export const CONFIANCAS = ['confirmado', 'a-validar', 'descartado'] as const;
+export type Confianca = (typeof CONFIANCAS)[number];
+export const ROTULO_CONFIANCA: Record<Confianca, string> = { confirmado: 'Confirmado', 'a-validar': 'A validar', descartado: 'Descartado' };
+
+/** Conta como trabalho em aberto: aberto ou em andamento, e não descartado. */
+export const estaAberto = (r: Pick<RegistroAchado, 'status' | 'confianca'>): boolean =>
+  (r.status === 'aberto' || r.status === 'em-andamento') && r.confianca !== 'descartado';
 
 const DIA = 86_400_000;
 const iso = (t: number) => new Date(t).toISOString();
@@ -74,8 +86,11 @@ export interface DiffVarredura { novos: string[]; reabertos: string[]; corrigido
  * Quem sumiu e estava aberto vira "corrigido". Quem estava corrigido e voltou é "reaberto" (conta a reabertura).
  * Risco aceito não muda por varredura, só pelo prazo (ver `expirarAceites`).
  * `areas`: se informado, a varredura cobriu só essas áreas e nada fora delas é dado como corrigido.
+ * `prefixo`: se informado (ex.: "prowler:"), só achados com chave começando por ele podem ser dados como corrigidos.
+ * Sem isso, uma varredura do Prowler "corrigiria" o que veio de um relatório ou de outra ferramenta.
+ * Severidade marcada como manual (`severidadeManual`) não é sobrescrita pela varredura.
  */
-export function compararVarreduras(atuais: readonly RegistroAchado[], achados: readonly AchadoAws[], agora: number, areas?: readonly string[]): { registros: RegistroAchado[]; diff: DiffVarredura } {
+export function compararVarreduras(atuais: readonly RegistroAchado[], achados: readonly AchadoAws[], agora: number, areas?: readonly string[], prefixo?: string): { registros: RegistroAchado[]; diff: DiffVarredura } {
   const diff: DiffVarredura = { novos: [], reabertos: [], corrigidos: [], persistentes: [] };
   const vistos = new Set<string>();
   const mapa = new Map(atuais.map((r) => [r.chave, r]));
@@ -89,16 +104,20 @@ export function compararVarreduras(atuais: readonly RegistroAchado[], achados: r
       mapa.set(chave, { chave, severidade: a.severidade, area: a.area, recurso: a.recurso, titulo: a.titulo, status: 'aberto', primeiraVez: iso(agora), ultimaVez: iso(agora), corrigidoEm: null, reaberturas: 0, responsavel: null, ticket: null, aceitoAte: null, aceitoMotivo: null });
       diff.novos.push(chave);
     } else if (antigo.status === 'corrigido') {
-      mapa.set(chave, { ...antigo, severidade: a.severidade, titulo: a.titulo, status: 'aberto', ultimaVez: iso(agora), corrigidoEm: null, reaberturas: antigo.reaberturas + 1 });
+      const severidade = antigo.severidadeManual ? antigo.severidade : a.severidade;
+      mapa.set(chave, { ...antigo, severidade, titulo: a.titulo, status: 'aberto', ultimaVez: iso(agora), corrigidoEm: null, reaberturas: antigo.reaberturas + 1 });
       diff.reabertos.push(chave);
     } else {
-      mapa.set(chave, { ...antigo, severidade: a.severidade, titulo: a.titulo, ultimaVez: iso(agora) });
+      const severidade = antigo.severidadeManual ? antigo.severidade : a.severidade;
+      mapa.set(chave, { ...antigo, severidade, titulo: a.titulo, ultimaVez: iso(agora) });
       diff.persistentes.push(chave);
     }
   }
   for (const [chave, r] of mapa) {
     // Varredura parcial (`areas`): só pode dar como corrigido o que está nas áreas que ela cobriu.
     if (areas && !areas.includes(r.area)) continue;
+    // Escopo por fonte: a varredura só fecha o que ela mesma produz.
+    if (prefixo && !chave.startsWith(prefixo)) continue;
     if (!vistos.has(chave) && (r.status === 'aberto' || r.status === 'em-andamento')) {
       mapa.set(chave, { ...r, status: 'corrigido', corrigidoEm: iso(agora) });
       diff.corrigidos.push(chave);
@@ -136,7 +155,7 @@ export interface SituacaoSla { prazoEm: string; diasRestantes: number; vencido: 
 
 /** O prazo conta da primeira vez em que o achado foi visto. Não se aplica a corrigido nem a risco aceito. */
 export function situacaoSla(r: RegistroAchado, agora: number): SituacaoSla | null {
-  if (r.status === 'corrigido' || r.status === 'risco-aceito') return null;
+  if (r.status === 'corrigido' || r.status === 'risco-aceito' || r.confianca === 'descartado') return null;
   const prazo = ms(r.primeiraVez) + SLA_DIAS[r.severidade] * DIA;
   const dias = Math.ceil((prazo - agora) / DIA);
   return { prazoEm: iso(prazo), diasRestantes: dias, vencido: prazo < agora };
@@ -158,6 +177,8 @@ export interface Indicadores {
   taxaReabertura: number | null;
   /** 0 a 100. Cada achado aberto desconta pelo peso da severidade; vencido desconta o dobro. É relativo ao histórico, não absoluto. */
   pontuacao: number;
+  /** Achados em aberto que ainda são hipótese (precisam de teste para confirmar ou descartar). */
+  aValidar: number;
 }
 
 export function indicadores(registros: readonly RegistroAchado[], agora: number): Indicadores {
@@ -168,7 +189,10 @@ export function indicadores(registros: readonly RegistroAchado[], agora: number)
   const cont = zerar();
   let jaCorrigidos = 0;
   let reabertos = 0;
+  let aValidar = 0;
   for (const r of registros) {
+    if (r.confianca === 'descartado') continue;
+    if (r.confianca === 'a-validar' && estaAberto(r)) aValidar++;
     if (r.reaberturas > 0) reabertos++;
     if (r.status === 'corrigido' || r.reaberturas > 0) jaCorrigidos++;
     if (r.status === 'corrigido' && r.corrigidoEm) {
@@ -191,6 +215,7 @@ export function indicadores(registros: readonly RegistroAchado[], agora: number)
     mttrDias: mttr,
     taxaReabertura: jaCorrigidos === 0 ? null : Math.round((reabertos / jaCorrigidos) * 100) / 100,
     pontuacao: Math.max(0, Math.round(100 - penalidade)),
+    aValidar,
   };
 }
 
@@ -236,7 +261,7 @@ const dataBr = (s: string | null) => (s ? new Date(s).toLocaleDateString('pt-BR'
  */
 export function relatorioDeAchados(registros: readonly RegistroAchado[], agora: number, evolucao: readonly PontoEvolucao[] = []): RelatorioExport {
   const ind = indicadores(registros, agora);
-  const emAberto = registros.filter((r) => r.status === 'aberto' || r.status === 'em-andamento');
+  const emAberto = registros.filter(estaAberto);
   const item = (r: RegistroAchado, detalhe: string): ItemRelatorio => ({ severidade: r.severidade, titulo: r.titulo, local: `${r.area} · ${r.recurso}`, detalhe });
   const ordem = (a: RegistroAchado, b: RegistroAchado) => SEVS.indexOf(a.severidade) - SEVS.indexOf(b.severidade) || a.chave.localeCompare(b.chave);
 

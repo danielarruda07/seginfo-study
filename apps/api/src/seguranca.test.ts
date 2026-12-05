@@ -168,6 +168,24 @@ describe('importação consolidada', () => {
     expect(b.origem).toBe('pentest-teste');
     await app.close();
   });
+  it('reimportar não desfaz o trabalho feito no app (status, responsável, chamado, tarefa em andamento)', async () => {
+    const app = await montar();
+    const arq = { origem: 'p', achados: [achado('A')], tarefas: [{ titulo: 'T', origemChave: 'plano:t', prazo: '2026-12-20T00:00:00.000Z' }] };
+    await post(app, '/api/seguranca/importar', arq);
+    const a = [...mem.achados.values()][0];
+    mem.achados.set([...mem.achados.keys()][0], { ...a, status: 'em-andamento', responsavel: 'ana', ticket: 'SEC-9' });
+    const t = [...mem.tarefas.values()][0];
+    mem.tarefas.set(t.id, { ...t, status: 'em-andamento', responsavel: 'bia', prazo: new Date('2026-12-10T00:00:00.000Z') });
+    await post(app, '/api/seguranca/importar', { ...arq, achados: [achado('A', { titulo: 'T A revisado', confianca: 'a-validar', severidadeManual: true })] });
+    const depois = [...mem.achados.values()][0];
+    expect(depois).toMatchObject({ status: 'em-andamento', responsavel: 'ana', ticket: 'SEC-9', titulo: 'T A revisado', confianca: 'a-validar', severidadeManual: true });
+    expect([...mem.tarefas.values()][0]).toMatchObject({ status: 'em-andamento', responsavel: 'bia', prazo: new Date('2026-12-10T00:00:00.000Z') });
+    // estado explícito no arquivo (diferente do neutro) é aplicado
+    await post(app, '/api/seguranca/importar', { ...arq, achados: [achado('A', { status: 'corrigido' })], tarefas: [{ titulo: 'T', origemChave: 'plano:t', status: 'feita' }] });
+    expect([...mem.achados.values()][0].status).toBe('corrigido');
+    expect([...mem.tarefas.values()][0].status).toBe('feita');
+    await app.close();
+  });
   it('arquivo inválido é recusado sem gravar nada', async () => {
     const app = await montar();
     expect((await post(app, '/api/seguranca/importar', { origem: 'x', achados: [{ ...achado('A'), severidade: 'urgente' }] })).statusCode).toBe(400);

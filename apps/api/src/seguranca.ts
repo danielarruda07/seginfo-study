@@ -190,11 +190,23 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
       await prisma.$transaction(lote.map((a) => {
         const chave = chaveAchado(a);
         const primeira = a.primeiraVez ? new Date(a.primeiraVez) : agora;
-        const base = { severidade: a.severidade, area: a.area, recurso: a.recurso, titulo: a.titulo, status: a.status, ultimaVez: agora, origem: b.data.origem, nota: a.nota, frameworks: a.frameworks, responsavel: a.responsavel ?? null, ticket: a.ticket ?? null, corrigidoEm: a.status === 'corrigido' ? (a.corrigidoEm ? new Date(a.corrigidoEm) : agora) : null };
+        const conteudo = {
+          severidade: a.severidade, area: a.area, recurso: a.recurso, titulo: a.titulo, ultimaVez: agora, origem: b.data.origem, nota: a.nota, frameworks: a.frameworks,
+          ...(a.confianca ? { confianca: a.confianca } : {}), ...(a.severidadeManual !== undefined ? { severidadeManual: a.severidadeManual } : {}),
+        };
+        const situacao = { status: a.status, corrigidoEm: a.status === 'corrigido' ? (a.corrigidoEm ? new Date(a.corrigidoEm) : agora) : null };
+        // Reimportar não desfaz o trabalho feito no app: "aberto" no arquivo é o valor neutro e não muda o status atual;
+        // responsável e chamado só mudam se o arquivo trouxer um valor.
+        const atualizacao = {
+          ...conteudo,
+          ...(a.status !== 'aberto' ? situacao : {}),
+          ...(a.responsavel ? { responsavel: a.responsavel } : {}),
+          ...(a.ticket ? { ticket: a.ticket } : {}),
+        };
         return prisma.achadoRemediacao.upsert({
           where: { usuarioId_chave: { usuarioId, chave } },
-          create: { usuarioId, chave, primeiraVez: primeira, ...base },
-          update: base,
+          create: { usuarioId, chave, primeiraVez: primeira, ...conteudo, ...situacao, responsavel: a.responsavel ?? null, ticket: a.ticket ?? null },
+          update: atualizacao,
         });
       }));
       r.achados += lote.length;
@@ -206,7 +218,11 @@ export function registerSegurancaRoutes(app: FastifyInstance) {
         responsavel: t.responsavel ?? null, prazo: t.prazo ? new Date(t.prazo) : null, concluidoEm: t.status === 'feita' ? agora : null,
       };
       if (t.origemChave) {
-        await prisma.tarefaSeguranca.upsert({ where: { usuarioId_origemChave: { usuarioId, origemChave: t.origemChave } }, create: { usuarioId, origemChave: t.origemChave, ...dados }, update: dados });
+        // Na atualização, "a-fazer" é o valor neutro: não desfaz andamento nem conclusão feitos no app; prazo e responsável editados no app ficam.
+        const { status, concluidoEm, responsavel, prazo, ...conteudo } = dados;
+        const atualizacao = { ...conteudo, ...(t.status !== 'a-fazer' ? { status, concluidoEm } : {}), ...(t.responsavel ? { responsavel } : {}) };
+        void prazo;
+        await prisma.tarefaSeguranca.upsert({ where: { usuarioId_origemChave: { usuarioId, origemChave: t.origemChave } }, create: { usuarioId, origemChave: t.origemChave, ...dados }, update: atualizacao });
         r.tarefas++;
       } else if (!(await prisma.tarefaSeguranca.findFirst({ where: { usuarioId, titulo: t.titulo } }))) {
         await prisma.tarefaSeguranca.create({ data: { usuarioId, ...dados } });

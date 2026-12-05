@@ -26,6 +26,23 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-06-medir-mitigacao',
+    data: '2026-12-06',
+    titulo: 'Uma lista de achados so serve se a proxima varredura puder fechar o que foi corrigido',
+    descricao:
+      'Com tudo importado num lugar so, faltava a outra metade: rodar o scanner de novo e ver o numero cair. A varredura do Prowler ' +
+      'agora entra no ciclo dos achados com a mesma chave usada na consolidacao, e cada fonte so fecha os proprios achados. Isso ' +
+      'corrigiu um risco real da versao anterior: importar uma coleta como completa daria como corrigido tudo o que veio de ' +
+      'relatorios, porque a regra so olhava a area. Junto, o achado ganhou confianca. Parte do que uma analise levanta e hipotese, ' +
+      'e hipotese nao pode virar correcao sem prova nem sumir sem justificativa: ela vira tarefa de validacao e so passa a ' +
+      'confirmada ou descartada com o motivo escrito. Neste ciclo, quatro hipoteses foram confirmadas por documentos novos e uma ' +
+      'foi derrubada pela leitura do codigo. A aba de cadeias de ataque liga achados soltos no caminho que um invasor seguiria e ' +
+      'aponta o elo que, corrigido, quebra o caminho inteiro. Licao: severidade diz o tamanho de cada falha; a cadeia diz qual delas ' +
+      'corrigir primeiro.',
+    categoria: 'funcionalidade',
+    tags: ['devsecops', 'remediacao', 'red-team', 'blue-team', 'prowler', 'priorizacao'],
+  },
+  {
     id: 'proj-2026-12-05-base-seguranca',
     data: '2026-12-05',
     titulo: 'Do relatorio solto a uma lista de trabalho que evolui',
