@@ -34,6 +34,7 @@ type Linha = {
   chave: string; severidade: string; area: string; recurso: string; titulo: string; status: string;
   primeiraVez: Date; ultimaVez: Date; corrigidoEm: Date | null; reaberturas: number;
   responsavel: string | null; ticket: string | null; aceitoAte: Date | null; aceitoMotivo: string | null;
+  origem?: string; nota?: string; frameworks?: string[];
 };
 const d = (x: Date | null) => (x ? x.toISOString() : null);
 
@@ -41,6 +42,7 @@ export const paraRegistro = (l: Linha): RegistroAchado => ({
   chave: l.chave, severidade: l.severidade as SeveridadeAws, area: l.area, recurso: l.recurso, titulo: l.titulo, status: l.status as RegistroAchado['status'],
   primeiraVez: l.primeiraVez.toISOString(), ultimaVez: l.ultimaVez.toISOString(), corrigidoEm: d(l.corrigidoEm), reaberturas: l.reaberturas,
   responsavel: l.responsavel, ticket: l.ticket, aceitoAte: d(l.aceitoAte), aceitoMotivo: l.aceitoMotivo,
+  origem: l.origem ?? '', nota: l.nota ?? '', frameworks: l.frameworks ?? [],
 });
 
 export const paraDados = (r: RegistroAchado) => ({
@@ -48,6 +50,7 @@ export const paraDados = (r: RegistroAchado) => ({
   primeiraVez: new Date(r.primeiraVez), ultimaVez: new Date(r.ultimaVez), corrigidoEm: r.corrigidoEm ? new Date(r.corrigidoEm) : null,
   reaberturas: r.reaberturas, responsavel: r.responsavel, ticket: r.ticket,
   aceitoAte: r.aceitoAte ? new Date(r.aceitoAte) : null, aceitoMotivo: r.aceitoMotivo,
+  origem: r.origem ?? '', nota: r.nota ?? '', frameworks: r.frameworks ?? [],
 });
 
 const carregar = async (usuarioId: string): Promise<RegistroAchado[]> =>

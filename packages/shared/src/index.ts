@@ -482,6 +482,8 @@ export * from './linhaBase';
 export * from './awsPostura';
 export * from './respostaAtiva';
 export * from './achados';
+export * from './playbookSeguranca';
+export * from './tarefasSeguranca';
 export * from './agentes';
 export * from './versao';
 export * from './relatorioHtml';

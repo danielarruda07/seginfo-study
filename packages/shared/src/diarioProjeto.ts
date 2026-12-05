@@ -26,6 +26,20 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-05-base-seguranca',
+    data: '2026-12-05',
+    titulo: 'Do relatorio solto a uma lista de trabalho que evolui',
+    descricao:
+      'Os achados de seguranca estavam espalhados em relatorios, planilhas e anotacoes, e cada nova analise comecava do zero. ' +
+      'O modulo agora junta tres coisas no mesmo lugar: os achados, uma lista de tarefas (correcao, teste do time vermelho, deteccao do time azul) e uma base de conhecimento com os documentos de referencia. ' +
+      'As tarefas nascem dos achados em aberto e de um catalogo generico de testes, sem duplicar, e o prazo vem do SLA. ' +
+      'Duas travas importam: concluir uma tarefa nao marca o achado como corrigido (isso so vem de uma nova varredura que prove) e a importacao so acrescenta, entao reimportar nunca apaga trabalho. ' +
+      'O catalogo de testes e generico de proposito: nao tem conta, IP nem nome de cliente, e um teste rejeita esse tipo de dado. ' +
+      'Material corporativo fica so no servidor e fora do backup externo.',
+    categoria: 'funcionalidade',
+    tags: ['devsecops', 'red-team', 'blue-team', 'remediacao', 'conhecimento'],
+  },
+  {
     id: 'proj-2026-12-05-menu-redteam-appsec',
     data: '2026-12-05',
     titulo: 'Dois jeitos de atacar: aplicacao e time inteiro',

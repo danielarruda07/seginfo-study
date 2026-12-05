@@ -48,6 +48,8 @@ model Usuario {
   varredurasCodigo VarreduraCodigo[]
   achadosRemediacao AchadoRemediacao[]
   varredurasAchados VarreduraAchados[]
+  tarefasSeguranca TarefaSeguranca[]
+  documentosSeguranca DocumentoSeguranca[]
 }
 
 // Biblioteca permanente, independente da retenção do Radar e do reset dos alvos.
@@ -749,6 +751,9 @@ model AchadoRemediacao {
   ticket       String?
   aceitoAte    DateTime?
   aceitoMotivo String?
+  origem       String    @default("") // de onde veio (ex.: pentest-2026-12, varredura)
+  nota         String    @default("") // observação curta (sem evidência bruta)
+  frameworks   String[]  @default([]) // ex.: CIS-1.4, T1530
 
   @@unique([usuarioId, chave])
   @@index([usuarioId, status])
@@ -768,4 +773,43 @@ model VarreduraAchados {
   criadoEm    DateTime @default(now())
 
   @@index([usuarioId, criadoEm])
+}
+/// Lista de trabalho de segurança: correções de achados, testes red/blue e processos. Material corporativo: fora do backup externo.
+model TarefaSeguranca {
+  id          String    @id @default(cuid())
+  usuarioId   String
+  usuario     Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  titulo      String
+  descricao   String    @default("")
+  tipo        String    @default("correcao") // correcao | teste-red | deteccao-blue | processo
+  prioridade  String    @default("media") // critica | alta | media | baixa
+  status      String    @default("a-fazer") // a-fazer | em-andamento | bloqueada | feita
+  achadoChave String?   // liga a um achado (chave regra|recurso)
+  origemChave String?   // evita duplicar (ex.: playbook:waf-label-bypass, achado:<chave>)
+  responsavel String?
+  prazo       DateTime?
+  concluidoEm DateTime?
+  criadoEm    DateTime  @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([usuarioId, origemChave])
+  @@index([usuarioId, status])
+  @@index([usuarioId, achadoChave])
+}
+
+/// Base de conhecimento de segurança (relatórios, runbooks, análises). Material corporativo: fora do backup externo.
+model DocumentoSeguranca {
+  id           String   @id @default(cuid())
+  usuarioId    String
+  usuario      Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  titulo       String
+  tipo         String   @default("relatorio") // relatorio | runbook | analise | referencia | ata
+  tags         String[] @default([])
+  conteudo     String   @default("") // Markdown
+  origem       String   @default("") // arquivo ou fonte de origem
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([usuarioId, titulo])
+  @@index([usuarioId, tipo])
 }

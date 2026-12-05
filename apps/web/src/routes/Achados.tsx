@@ -13,6 +13,10 @@ import { Dialog } from 'primereact/dialog';
 import { Button } from 'primereact/button';
 import { analisarColeta, mascararAchado, relatorioDeAchados, SLA_DIAS, type SeveridadeAws } from '@seginfo/shared';
 import { ExportarRelatorio } from '@/components/ExportarRelatorio';
+import { Tarefas } from './achados/Tarefas';
+import { Playbook } from './achados/Playbook';
+import { Conhecimento } from './achados/Conhecimento';
+import { ImportarConsolidado } from './achados/ImportarConsolidado';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Bar, EmptyState, Kpi, Pill, StatusStrip } from '@/components/InfraKit';
 import {
@@ -262,14 +266,17 @@ export function Achados() {
   const feito = () => { for (const k of ['achados', 'achados-painel', 'achados-evolucao']) void qc.invalidateQueries({ queryKey: [k] }); };
   return (
     <div>
-      <PageHeader title="Achados e remediação"
-        subtitle="O que a varredura achou, quem está tratando, o prazo de cada um e a evolução ao longo do tempo. Guarda só o mínimo; o chamado oficial fica na ferramenta da empresa." />
+      <PageHeader title="Achados, tarefas e conhecimento"
+        subtitle="Um só lugar para o que foi achado, o que precisa ser feito (correções, testes red/blue, detecções), os documentos de referência e a evolução da mitigação. O chamado oficial fica na ferramenta da empresa." />
       <TabView>
         <TabPanel header="Meu dia" leftIcon="pi pi-sun mr-2"><MeuDia /></TabPanel>
         <TabPanel header="Achados" leftIcon="pi pi-list mr-2"><Lista /></TabPanel>
+        <TabPanel header="Tarefas" leftIcon="pi pi-check-square mr-2"><Tarefas /></TabPanel>
+        <TabPanel header="Testes red/blue" leftIcon="pi pi-flag mr-2"><Playbook /></TabPanel>
+        <TabPanel header="Conhecimento" leftIcon="pi pi-book mr-2"><Conhecimento /></TabPanel>
         <TabPanel header="Evolução" leftIcon="pi pi-chart-line mr-2"><Evolucao /></TabPanel>
         <TabPanel header="Relatório" leftIcon="pi pi-file mr-2"><Relatorio /></TabPanel>
-        <TabPanel header="Importar" leftIcon="pi pi-upload mr-2"><Importar areasConhecidas={areas} onFeito={feito} /></TabPanel>
+        <TabPanel header="Importar" leftIcon="pi pi-upload mr-2"><Importar areasConhecidas={areas} onFeito={feito} /><ImportarConsolidado /></TabPanel>
       </TabView>
     </div>
   );

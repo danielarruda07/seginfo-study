@@ -25,6 +25,12 @@ export interface RegistroAchado {
   ticket: string | null;
   aceitoAte: string | null;
   aceitoMotivo: string | null;
+  /** Fonte do achado (ex.: nome do pentest). Opcional para manter compatível com varreduras antigas. */
+  origem?: string;
+  /** Observação curta; nunca evidência bruta. */
+  nota?: string;
+  /** Referências (ex.: CIS-1.4, T1530). */
+  frameworks?: string[];
 }
 
 const DIA = 86_400_000;
