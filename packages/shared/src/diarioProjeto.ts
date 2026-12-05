@@ -26,6 +26,24 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-05-achados-remediacao',
+    data: '2026-12-05',
+    titulo: 'Achados com dono e prazo: da varredura ao acompanhamento, sem guardar o que nao precisa',
+    descricao:
+      'Uma varredura de postura na nuvem de uma empresa financeira devolveu dezenas de achados, e uma lista nao fecha nada: ' +
+      'falta saber quem trata, ate quando, e se o que foi corrigido continua corrigido. O modulo novo compara cada varredura ' +
+      'com a anterior (novo, persistente, corrigido, reaberto), aplica prazo por severidade (7, 30, 90 e 180 dias) e monta a fila ' +
+      'do dia. Duas decisoes importam mais que o codigo. Primeira: corrigido so vem de uma varredura em que o achado sumiu, ' +
+      'nunca de um clique, e uma coleta parcial so pode corrigir as areas que cobriu (senao uma coleta so do firewall de ' +
+      'aplicacao marcaria o banco de dados inteiro como resolvido). Segunda: o servidor guarda so regra, recurso, severidade, ' +
+      'datas e a referencia do chamado; evidencia e correcao detalhada ficam fora, a analise roda no navegador e os nomes de ' +
+      'recurso saem mascarados por padrao. Junto, a resposta ativa do Wazuh ficou restrita ao que a seguranca opera de ' +
+      'verdade: bloquear IP no firewall de aplicacao e derrubar ou desabilitar usuario no servico de identidade. Dinheiro ' +
+      'nao e assunto da seguranca. Desabilitar usuario sempre pede um humano, porque um falso positivo tranca um cliente de fora.',
+    categoria: 'funcionalidade',
+    tags: ['devsecops', 'remediacao', 'sla', 'resposta-ativa', 'wazuh', 'privacidade'],
+  },
+  {
     id: 'proj-2026-12-04-wazuh-painel-legivel',
     data: '2026-12-04',
     titulo: 'Alerta que se le: o painel do Wazuh deixou de ser uma parede de JSON',
