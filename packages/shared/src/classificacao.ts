@@ -178,8 +178,8 @@ export function criticidadeDoAlerta(det: Record<string, unknown>, extra: { ipOri
   const agrupados = Number(det.agrupados ?? 0);
 
   if (cat.id === 'resposta-ativa') subir('alta', 'Proposta de resposta ativa aguardando decisão.');
-  if (cat.id === 'login-massa') subir(extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success']) ? 'critica' : 'alta',
-    extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success']) ? 'Login em massa com pelo menos um acesso bem-sucedido.' : 'Login em massa (spray) contra os apps.');
+  if (cat.id === 'login-massa') subir(extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success', 'aprovad']) ? 'critica' : 'alta',
+    extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success', 'aprovad']) ? 'Login em massa com pelo menos um acesso bem-sucedido.' : 'Login em massa (spray) contra os apps.');
   if (cat.id === 'transacoes') subir('alta', 'Sinal de fraude em transação: impacto financeiro direto.');
   if (cat.id === 'aws-identidade' && tem(desc, ['root', 'access key', 'mfa'])) subir('alta', 'Mudança em credencial sensível da AWS (root, chave de acesso ou MFA).');
   if (tem(desc, ['stoplogging', 'deletetrail', 'delete trail', 'guardduty desativ', 'disable guardduty', 'apagou log', 'desligou log'])) subir('critica', 'Desligamento de log ou detecção: típico de quem quer apagar o rastro.');

@@ -23,6 +23,7 @@ Configuracao por variaveis de ambiente (arquivo EnvironmentFile do systemd, modo
   INCLUIR_APP_LOGS           true/false (padrao true): alertas das regras locais sobre logs de aplicacao e da conta (agente 000)
   APP_LOGS_REGRAS            faixas de regra aceitas (padrao 100300-100303,100500-100899)
   APP_LOGS_NIVEL_MIN         nivel minimo da regra para esses alertas (padrao 3)
+  APP_LOGS_NIVEL_SEM_CAMPOS  nivel a partir do qual segue mesmo sem campos de log (padrao 8; ex.: Cognito tenant sem grupo)
   FLUSH_S                    intervalo de envio em segundos (padrao 10)
   DRY_RUN                    true: so imprime os eventos convertidos, nao envia
   DESDE_INICIO               true: na primeira execucao le o alerts.json do dia desde o inicio
@@ -61,6 +62,7 @@ CFG = {
     'aws_min': int(env('MONITOR_AWS_NIVEL_MIN', '7')),
     'app': env('INCLUIR_APP_LOGS', 'true') == 'true',
     'app_min': int(env('APP_LOGS_NIVEL_MIN', '3')),
+    'app_alto': int(env('APP_LOGS_NIVEL_SEM_CAMPOS', '8')),
     'dry': env('DRY_RUN', 'false') == 'true',
     'desde_inicio': env('DESDE_INICIO', 'false') == 'true',
     'geoip': env('GEOIP_CSV', '/var/lib/seginfo-forwarder/dbip-country-lite.csv.gz'),
@@ -661,8 +663,10 @@ def de_app_log(a, regra, d):
                 src = {**fl, **src}
         except ValueError:
             pass
-    # sem nenhum campo de log de aplicacao/conta, nao e alerta deste tipo (exceto propostas de resposta ativa)
-    if not any(k in src for k in CAMPOS_DE_APP) and 'resposta_ativa' not in set(regra.get('groups') or []):
+    # Sem campo de log de aplicacao/conta, so segue o que e sinal forte: proposta de resposta ativa ou regra de nivel
+    # alto (ex.: Cognito tenant e WAF sem grupo no alerta). Regra local baixa sem campos e ruido de coleta.
+    if (not any(k in src for k in CAMPOS_DE_APP) and 'resposta_ativa' not in set(regra.get('groups') or [])
+            and int(regra.get('level', 0)) < CFG['app_alto']):
         return None
     g = lambda *ks: next((src.get(k) for k in ks if src.get(k) not in (None, '', 'null')), None)
     xff = str(g('xff', 'x_forwarded_for') or '').split(',')[0].strip()
@@ -687,7 +691,7 @@ def de_app_log(a, regra, d):
         'rota': rota_mascarada(g('path', 'route', 'uri', 'url')), 'status': status, 'tempoMs': g('rt_ms', 'latency_ms', 'duration_ms'),
         'nivelLog': clip(g('log_level', 'level'), 12), 'mensagem': clip(EMAIL_RE.sub(':email', str(g('msg', 'message') or '')), 120),
         'reqId': clip(g('req_id', 'request_id', 'requestId'), 64), 'logGroup': grupo_log,
-        'ua': clip(g('ua', 'user_agent', 'userAgent'), 160), 'asn': clip(g('asn'), 64), 'pais': clip(g('country'), 2),
+        'ua': clip(g('ua', 'user_agent', 'userAgent'), 160), 'asn': clip(g('asn'), 64), 'pais': g('country') if len(str(g('country') or '')) == 2 else None,
         'evento': clip(g('eventName'), 64), 'queryChaves': chaves_query(g('query', 'querystring')),
         'xffDiferente': bool(xff and ip and xff != ip) or None,
         'estagio': 'nao-producao' if NAO_PROD_RE.search(f"{app or ''} {grupo_log or ''}") else 'producao',

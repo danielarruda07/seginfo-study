@@ -215,7 +215,16 @@ class MonitorAwsTest(unittest.TestCase):
         self.assertNotIn('ipOrigem', ev)
 
     def test_alerta_de_outro_grupo_continua_ignorado(self):
-        self.assertIsNone(fw.converter(self.alerta(10, ['corpx'], {'ip': '203.0.113.9'}, '100771')))
+        self.assertIsNone(fw.converter(self.alerta(5, ['corpx'], {'ip': '203.0.113.9'}, '100771')))
+    def test_regra_alta_sem_grupo_segue_sem_dado_pessoal(self):
+        # ex.: Cognito tenant / WAF cujo alerta chega sem rule.groups: antes era descartado
+        import json
+        ev = fw.converter(self.alerta(12, [], {'ip': '203.0.113.9', 'usuario_nome': 'fulano', 'country': 'United States'}, '100895'))
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev['ipOrigem'], '203.0.113.9')
+        self.assertEqual(ev['detalhes']['nivel'], 12)
+        self.assertNotIn('fulano', json.dumps(ev))
+        self.assertNotIn('pais', ev['detalhes'])
 
 
 class VarreduraTest(unittest.TestCase):
