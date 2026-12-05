@@ -1,0 +1,44 @@
+<!--
+  Regras para /var/ossec/etc/rules/ do MANAGER. IDs 100800-100819: CONFIRA se estão livres antes de instalar
+  (em uso na documentação do projeto: 100500-100580, 100600-100612, 100620-100664, 100680-100683, 100700).
+  Valide cada uma com wazuh-logtest antes de reiniciar.
+-->
+<group name="seginfo,resposta_ativa,">
+
+  <!-- A) a proposta que o seginfo-propor.py gravou, relida pelo Wazuh -->
+  <rule id="100800" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="seginfo_resposta.estado">^proposta$</field>
+    <description>Resposta ativa: $(seginfo_resposta.acao) proposta para $(seginfo_resposta.ip) (regra $(seginfo_resposta.regra_id))</description>
+    <group>resposta_proposta,</group>
+  </rule>
+
+  <!-- B) marcação das regras que devem gerar proposta. Cada uma é filha de uma regra existente:
+          troque o if_sid pelo ID real. Nasce em nível 0 para não duplicar alerta; só acrescenta o grupo. -->
+
+  <!-- spray de login ao vivo (regra de login em massa da frente Cognito) -->
+  <rule id="100801" level="0">
+    <if_sid>100681</if_sid>
+    <description>Resposta ativa: spray de login, propor bloqueio do IP de origem</description>
+    <group>acao_bloquear_ip,</group>
+  </rule>
+
+  <!-- sondagem de IDOR / leitura em massa (ajuste o if_sid para a regra de IDOR que vocês usam) -->
+  <!--
+  <rule id="100802" level="0">
+    <if_sid>100620</if_sid>
+    <description>Resposta ativa: sondagem de IDOR, propor bloqueio do IP</description>
+    <group>acao_bloquear_ip,</group>
+  </rule>
+  -->
+
+  <!-- login com sucesso depois de muitas falhas: propor encerrar as sessões da conta -->
+  <!--
+  <rule id="100803" level="0">
+    <if_sid>COLOQUE_O_ID_DA_REGRA</if_sid>
+    <description>Resposta ativa: login suspeito, propor encerrar sessões</description>
+    <group>acao_encerrar_sessoes,</group>
+  </rule>
+  -->
+
+</group>

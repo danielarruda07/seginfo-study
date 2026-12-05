@@ -1,0 +1,28 @@
+<!--
+  Trecho para o ossec.conf do MANAGER (dentro de <ossec_config>). Aplicado pela pessoa que opera o Wazuh.
+  Instalar o script antes:
+    install -o root -g wazuh -m 750 seginfo-propor.py /var/ossec/active-response/bin/seginfo-propor.py
+    touch /var/ossec/logs/seginfo-propostas.json && chown wazuh:wazuh /var/ossec/logs/seginfo-propostas.json
+  Depois: /var/ossec/bin/wazuh-analysisd -t   (valida)  e reiniciar o manager em janela combinada.
+  Para DESLIGAR tudo: apague o bloco <active-response> abaixo e reinicie. O script não deixa estado a limpar.
+-->
+
+<!-- 1) o comando: só propõe -->
+<command>
+  <name>seginfo-propor</name>
+  <executable>seginfo-propor.py</executable>
+  <timeout_allowed>no</timeout_allowed>
+</command>
+
+<!-- 2) quando roda: alerta de qualquer regra com um destes grupos, no próprio manager -->
+<active-response>
+  <command>seginfo-propor</command>
+  <location>server</location>
+  <rules_group>acao_bloquear_ip,acao_encerrar_sessoes,acao_reter_saque,acao_notificar</rules_group>
+</active-response>
+
+<!-- 3) o Wazuh lê as propostas de volta, para virarem alerta e aparecerem no painel -->
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/ossec/logs/seginfo-propostas.json</location>
+</localfile>
