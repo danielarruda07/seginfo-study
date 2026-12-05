@@ -1,0 +1,135 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
+import { aceitarRisco, compararVarreduras, expirarAceites, indicadores, iniciarTratamento, meuDia, pontoDeEvolucao, situacaoSla, type AchadoAws, type RegistroAchado, type SeveridadeAws } from '@seginfo/shared';
+import type { AuthedRequest } from './auth.js';
+import { prisma } from './db.js';
+
+/**
+ * Achados e remediação. Guarda só metadados mínimos (regra, recurso, severidade, datas, responsável, referência do
+ * chamado). A evidência bruta e a correção detalhada NÃO entram: o esquema abaixo as descarta.
+ * A lógica de ciclo de vida, prazo e indicadores está em packages/shared/src/achados.ts (pura e testada).
+ */
+
+const Sev = z.enum(['critica', 'alta', 'media', 'baixa']);
+const AchadoIn = z.object({
+  id: z.string().trim().min(1).max(120),
+  severidade: Sev,
+  area: z.string().trim().min(1).max(60),
+  recurso: z.string().trim().min(1).max(200),
+  titulo: z.string().trim().min(1).max(300),
+});
+const VarreduraIn = z.object({
+  origem: z.string().trim().min(1).max(40).default('aws'),
+  /** Áreas que esta varredura cobriu. Sem isto, tudo que não aparecer é dado como corrigido. */
+  areas: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
+  achados: z.array(AchadoIn).max(5_000),
+  /** Varredura sem nenhum achado só vale se for dita de propósito (evita apagar tudo por uma coleta que falhou). */
+  confirmarVazio: z.boolean().default(false),
+});
+const TratarIn = z.object({ responsavel: z.string().trim().max(80).nullish(), ticket: z.string().trim().max(80).nullish() });
+const AceitarIn = z.object({ ate: z.string().datetime(), motivo: z.string().trim().min(1).max(500) });
+
+type Linha = {
+  chave: string; severidade: string; area: string; recurso: string; titulo: string; status: string;
+  primeiraVez: Date; ultimaVez: Date; corrigidoEm: Date | null; reaberturas: number;
+  responsavel: string | null; ticket: string | null; aceitoAte: Date | null; aceitoMotivo: string | null;
+};
+const d = (x: Date | null) => (x ? x.toISOString() : null);
+
+export const paraRegistro = (l: Linha): RegistroAchado => ({
+  chave: l.chave, severidade: l.severidade as SeveridadeAws, area: l.area, recurso: l.recurso, titulo: l.titulo, status: l.status as RegistroAchado['status'],
+  primeiraVez: l.primeiraVez.toISOString(), ultimaVez: l.ultimaVez.toISOString(), corrigidoEm: d(l.corrigidoEm), reaberturas: l.reaberturas,
+  responsavel: l.responsavel, ticket: l.ticket, aceitoAte: d(l.aceitoAte), aceitoMotivo: l.aceitoMotivo,
+});
+
+export const paraDados = (r: RegistroAchado) => ({
+  severidade: r.severidade, area: r.area, recurso: r.recurso, titulo: r.titulo, status: r.status,
+  primeiraVez: new Date(r.primeiraVez), ultimaVez: new Date(r.ultimaVez), corrigidoEm: r.corrigidoEm ? new Date(r.corrigidoEm) : null,
+  reaberturas: r.reaberturas, responsavel: r.responsavel, ticket: r.ticket,
+  aceitoAte: r.aceitoAte ? new Date(r.aceitoAte) : null, aceitoMotivo: r.aceitoMotivo,
+});
+
+const carregar = async (usuarioId: string): Promise<RegistroAchado[]> =>
+  (await prisma.achadoRemediacao.findMany({ where: { usuarioId } })).map(paraRegistro);
+
+/** Registra as rotas. Chamar DENTRO de registerStateRoutes (requireUser + CSRF). */
+export function registerAchadosRoutes(app: FastifyInstance) {
+  app.post('/api/achados/varredura', { bodyLimit: 5 * 1_048_576 }, async (req, reply) => {
+    const b = VarreduraIn.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ error: 'Varredura inválida.' });
+    if (b.data.achados.length === 0 && !b.data.confirmarVazio) {
+      return reply.code(400).send({ error: 'A varredura veio sem achados. Se é isso mesmo, confirme; senão a coleta pode ter falhado.' });
+    }
+    const usuarioId = (req as AuthedRequest).usuarioId;
+    const agora = Date.now();
+    const achados: AchadoAws[] = b.data.achados.map((a) => ({ ...a, evidencia: '', correcao: '' }));
+    const antes = expirarAceites(await carregar(usuarioId), agora);
+    const { registros, diff } = compararVarreduras(antes, achados, agora, b.data.areas);
+    const ponto = pontoDeEvolucao(registros, agora);
+    await prisma.$transaction([
+      ...registros.map((r) => prisma.achadoRemediacao.upsert({
+        where: { usuarioId_chave: { usuarioId, chave: r.chave } },
+        create: { usuarioId, chave: r.chave, ...paraDados(r) },
+        update: paraDados(r),
+      })),
+      prisma.varreduraAchados.create({
+        data: { usuarioId, origem: b.data.origem, novos: diff.novos.length, reabertos: diff.reabertos.length, corrigidos: diff.corrigidos.length, persistentes: diff.persistentes.length, ponto: ponto as unknown as Prisma.InputJsonValue },
+      }),
+    ]);
+    return reply.code(201).send({ novos: diff.novos.length, reabertos: diff.reabertos.length, corrigidos: diff.corrigidos.length, persistentes: diff.persistentes.length, ponto });
+  });
+
+  app.get('/api/achados', async (req) => {
+    const usuarioId = (req as AuthedRequest).usuarioId;
+    const agora = Date.now();
+    const linhas = await prisma.achadoRemediacao.findMany({ where: { usuarioId }, orderBy: [{ primeiraVez: 'desc' }, { chave: 'asc' }] });
+    return linhas.map((l) => { const r = paraRegistro(l); return { id: l.id, ...r, sla: situacaoSla(r, agora) }; });
+  });
+
+  app.get('/api/achados/painel', async (req) => {
+    const usuarioId = (req as AuthedRequest).usuarioId;
+    const agora = Date.now();
+    const regs = expirarAceites(await carregar(usuarioId), agora);
+    return { indicadores: indicadores(regs, agora), meuDia: meuDia(regs, agora) };
+  });
+
+  app.get('/api/achados/evolucao', async (req) => {
+    const usuarioId = (req as AuthedRequest).usuarioId;
+    const linhas = await prisma.varreduraAchados.findMany({ where: { usuarioId }, orderBy: { criadoEm: 'desc' }, take: 90 });
+    return linhas.reverse().map((l) => ({ id: l.id, origem: l.origem, criadoEm: l.criadoEm.toISOString(), novos: l.novos, reabertos: l.reabertos, corrigidos: l.corrigidos, persistentes: l.persistentes, ponto: l.ponto }));
+  });
+
+  /** Atualiza um registro aplicando uma transição pura; o `where` com usuarioId garante o dono. */
+  const mudar = async (usuarioId: string, id: string, f: (r: RegistroAchado) => { ok: boolean; erro?: string; registro?: RegistroAchado }) => {
+    const linha = await prisma.achadoRemediacao.findFirst({ where: { id, usuarioId } });
+    if (!linha) return { codigo: 404, corpo: { error: 'Achado não encontrado.' } };
+    const t = f(paraRegistro(linha));
+    if (!t.ok || !t.registro) return { codigo: 409, corpo: { error: t.erro ?? 'Transição não permitida.' } };
+    await prisma.achadoRemediacao.updateMany({ where: { id, usuarioId }, data: paraDados(t.registro) });
+    return { codigo: 200, corpo: { ...t.registro, sla: situacaoSla(t.registro, Date.now()) } };
+  };
+
+  app.post('/api/achados/:id/tratar', async (req, reply) => {
+    const b = TratarIn.safeParse(req.body ?? {});
+    if (!b.success) return reply.code(400).send({ error: 'Pedido inválido.' });
+    const { id } = req.params as { id: string };
+    const r = await mudar((req as AuthedRequest).usuarioId, id, (x) => iniciarTratamento(x, b.data.responsavel ?? null, b.data.ticket ?? null));
+    return reply.code(r.codigo).send(r.corpo);
+  });
+
+  app.post('/api/achados/:id/aceitar', async (req, reply) => {
+    const b = AceitarIn.safeParse(req.body);
+    if (!b.success) return reply.code(400).send({ error: 'Informe o prazo (data e hora) e o motivo.' });
+    const { id } = req.params as { id: string };
+    const r = await mudar((req as AuthedRequest).usuarioId, id, (x) => aceitarRisco(x, Date.parse(b.data.ate), b.data.motivo, Date.now()));
+    return reply.code(r.codigo).send(r.corpo);
+  });
+
+  app.delete('/api/achados/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const r = await prisma.achadoRemediacao.deleteMany({ where: { id, usuarioId: (req as AuthedRequest).usuarioId } });
+    if (!r.count) return reply.code(404).send({ error: 'Achado não encontrado.' });
+    return { ok: true };
+  });
+}

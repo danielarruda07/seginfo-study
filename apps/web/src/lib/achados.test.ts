@@ -41,6 +41,18 @@ describe('comparação de varreduras', () => {
   });
 });
 
+describe('varredura parcial', () => {
+  it('só corrige o que está nas áreas cobertas', () => {
+    const waf = { ...ach('A', 'r1'), area: 'WAF' };
+    const rds = { ...ach('B', 'r2'), area: 'RDS' };
+    const v1 = compararVarreduras([], [waf, rds], T0);
+    const v2 = compararVarreduras(v1.registros, [], T0 + DIA, ['WAF']);
+    expect(v2.diff.corrigidos).toEqual([waf].map((a) => k(a.id, a.recurso)));
+    expect(v2.registros.find((r) => r.area === 'RDS')!.status).toBe('aberto');
+    expect(compararVarreduras(v1.registros, [], T0 + DIA).diff.corrigidos).toHaveLength(2);
+  });
+});
+
 describe('transições e aceite de risco', () => {
   const base = (): RegistroAchado => compararVarreduras([], [ach('A', 'r1')], T0).registros[0];
   it('iniciar tratamento guarda responsável e referência do chamado', () => {

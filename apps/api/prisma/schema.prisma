@@ -46,6 +46,8 @@ model Usuario {
   agentes      Agente[]
   exposicaoAlvos ExposicaoAlvo[]
   varredurasCodigo VarreduraCodigo[]
+  achadosRemediacao AchadoRemediacao[]
+  varredurasAchados VarreduraAchados[]
 }
 
 // Biblioteca permanente, independente da retenção do Radar e do reset dos alvos.
@@ -726,4 +728,44 @@ model VarreduraCodigo {
 
   @@index([usuarioId, criadoEm])
   @@index([status, criadoEm])
+}
+
+/// Achados de segurança em acompanhamento (só metadados mínimos; a evidência bruta fica fora do app).
+model AchadoRemediacao {
+  id           String    @id @default(cuid())
+  usuarioId    String
+  usuario      Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  chave        String    // regra|recurso, estável entre varreduras
+  severidade   String    // critica | alta | media | baixa
+  area         String
+  recurso      String
+  titulo       String
+  status       String    @default("aberto") // aberto | em-andamento | corrigido | risco-aceito
+  primeiraVez  DateTime
+  ultimaVez    DateTime
+  corrigidoEm  DateTime?
+  reaberturas  Int       @default(0)
+  responsavel  String?
+  ticket       String?
+  aceitoAte    DateTime?
+  aceitoMotivo String?
+
+  @@unique([usuarioId, chave])
+  @@index([usuarioId, status])
+}
+
+/// Um ponto da linha de evolução, gravado a cada varredura importada.
+model VarreduraAchados {
+  id          String   @id @default(cuid())
+  usuarioId   String
+  usuario     Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  origem      String   // aws | manual | outro (texto curto)
+  novos       Int
+  reabertos   Int
+  corrigidos  Int
+  persistentes Int
+  ponto       Json
+  criadoEm    DateTime @default(now())
+
+  @@index([usuarioId, criadoEm])
 }

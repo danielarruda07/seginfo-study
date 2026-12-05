@@ -45,8 +45,9 @@ export interface DiffVarredura { novos: string[]; reabertos: string[]; corrigido
  * Aplica uma varredura nova sobre o que já se conhece. Quem apareceu e não existia vira "aberto".
  * Quem sumiu e estava aberto vira "corrigido". Quem estava corrigido e voltou é "reaberto" (conta a reabertura).
  * Risco aceito não muda por varredura, só pelo prazo (ver `expirarAceites`).
+ * `areas`: se informado, a varredura cobriu só essas áreas e nada fora delas é dado como corrigido.
  */
-export function compararVarreduras(atuais: readonly RegistroAchado[], achados: readonly AchadoAws[], agora: number): { registros: RegistroAchado[]; diff: DiffVarredura } {
+export function compararVarreduras(atuais: readonly RegistroAchado[], achados: readonly AchadoAws[], agora: number, areas?: readonly string[]): { registros: RegistroAchado[]; diff: DiffVarredura } {
   const diff: DiffVarredura = { novos: [], reabertos: [], corrigidos: [], persistentes: [] };
   const vistos = new Set<string>();
   const mapa = new Map(atuais.map((r) => [r.chave, r]));
@@ -68,6 +69,8 @@ export function compararVarreduras(atuais: readonly RegistroAchado[], achados: r
     }
   }
   for (const [chave, r] of mapa) {
+    // Varredura parcial (`areas`): só pode dar como corrigido o que está nas áreas que ela cobriu.
+    if (areas && !areas.includes(r.area)) continue;
     if (!vistos.has(chave) && (r.status === 'aberto' || r.status === 'em-andamento')) {
       mapa.set(chave, { ...r, status: 'corrigido', corrigidoEm: iso(agora) });
       diff.corrigidos.push(chave);

@@ -25,6 +25,7 @@ import { registerApiTestsEscritaRoutes } from './apiTestsEscrita.js';
 import { registerWebhookTestsRoutes } from './webhookTests.js';
 import { registerDescobertaConteudoRoutes } from './descobertaConteudo.js';
 import { registerCodescanUserRoutes } from './codescan.js';
+import { registerAchadosRoutes } from './achados.js';
 import { exigirSessaoCofre, registerCofre2faRoutes, registrarEvento } from './cofre2fa.js';
 
 /** Registra todas as rotas de estado do usuário, todas protegidas por requireUser. */
@@ -331,4 +332,5 @@ export async function registerStateRoutes(app: FastifyInstance) {
   // Descoberta de conteúdo (fuzzing de caminhos, escopo travado na origem, alvo autorizado)
   registerDescobertaConteudoRoutes(app);
   registerCodescanUserRoutes(app);
+  registerAchadosRoutes(app);
 }
