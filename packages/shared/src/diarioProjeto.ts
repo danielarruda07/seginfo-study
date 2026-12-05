@@ -44,6 +44,21 @@ export const DIARIO_PROJETO: EntradaDiario[] = [
     tags: ['devsecops', 'remediacao', 'sla', 'resposta-ativa', 'wazuh', 'privacidade'],
   },
   {
+    id: 'proj-2026-12-04-alertas-da-nuvem-no-radar',
+    data: '2026-12-04',
+    titulo: 'O SIEM gera o alerta, mas o Radar nunca o recebia',
+    descricao:
+      'O monitoramento da nuvem de producao gera alertas dentro do proprio manager do Wazuh: bloqueio no WAF, login ' +
+      'suspeito, senha testada em muitos usuarios. Como o encaminhador classificava o ambiente pelo agente, e o agente do ' +
+      'manager nunca foi de producao, esses alertas eram descartados e nao chegavam ao Radar. Agora o encaminhador ' +
+      'reconhece o grupo da regra, marca como producao e usa um nivel minimo proprio, porque abaixo dele e ruido de coleta. ' +
+      'Nenhum dado pessoal segue: so a decisao, o motivo, a faixa, as contagens, o pais e o IP de origem. Licao: classificar ' +
+      'pelo agente funciona para maquinas, nao para o que o proprio manager produz; a regra precisa dizer de onde o alerta ' +
+      'vem. Validamos com alertas reais contra o mesmo esquema que a API usa na entrada, antes de publicar.',
+    categoria: 'funcionalidade',
+    tags: ['wazuh', 'radar', 'encaminhador', 'nuvem'],
+  },
+  {
     id: 'proj-2026-12-04-wazuh-painel-legivel',
     data: '2026-12-04',
     titulo: 'Alerta que se le: o painel do Wazuh deixou de ser uma parede de JSON',
