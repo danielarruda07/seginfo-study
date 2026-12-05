@@ -25,8 +25,6 @@ const GRUPOS = [
     itens: [
       { to: '/radar', icone: 'pi-eye', nome: 'Radar de ataques', desc: 'Eventos dos sensores e honeypots, por origem, serviço e técnica.' },
       { to: '/wazuh', icone: 'pi-shield', nome: 'Wazuh', desc: 'Saúde do SIEM, agentes e alertas encaminhados.' },
-      { to: '/investigacoes', icone: 'pi-search', nome: 'Investigações', desc: 'Linha do tempo e evidências de cada caso.' },
-      { to: '/laudos', icone: 'pi-file-check', nome: 'Laudos dos alvos', desc: 'Perícia dos alvos atacados, com técnicas MITRE.' },
       { to: '/artefatos', icone: 'pi-folder-open', nome: 'Biblioteca de artefatos', desc: 'Amostras e evidências preservadas.' },
     ],
   },
@@ -40,7 +38,6 @@ const GRUPOS = [
   {
     titulo: 'Laboratório',
     itens: [
-      { to: '/ambiente', icone: 'pi-server', nome: 'Meu ambiente', desc: 'Inventário de ativos e serviços.' },
       { to: '/range', icone: 'pi-bullseye', nome: 'Range vulnerável', desc: 'Alvos de laboratório para validar técnicas antes de usar na empresa.' },
       { to: '/labs', icone: 'pi-desktop', nome: 'Labs', desc: 'Máquinas de laboratório para exercícios.' },
     ],

@@ -66,7 +66,7 @@ export function KevDrawer({ l, hoje, nav }: { l: KevLinha; hoje: string; nav: Na
         <FichaLista vazio="Nenhum ativo do inventário cita este produto ou fabricante.">
           {ativos.map((a) => (
             <li key={a.id} className="in-list__row">
-              <Link to="/ambiente">{a.nome}</Link>
+              <span>{a.nome}</span>
               <span className="iv-muted">{a.funcao || a.tags.join(', ')}</span>
             </li>
           ))}

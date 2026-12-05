@@ -69,7 +69,7 @@ function FaseCard({ fase }: { fase: FasePentest }) {
         <>
           <h3 className="iv-section-label">Ferramentas</h3>
           <p className="iv-muted">Fase de documento/processo — sem ferramenta ofensiva. {fase.id === 'relatorio' && (
-            <>Monte a entrega em <Link to="/laudos">Laudos</Link> e <Link to="/artefatos">Biblioteca de artefatos</Link>.</>
+            <>Monte a entrega com os artefatos da <Link to="/artefatos">Biblioteca de artefatos</Link>.</>
           )}</p>
         </>
       )}

@@ -66,7 +66,7 @@ export function LabDrawer({ lab, progresso, nav, onSave, onDraft, onExerciciosCh
           aside={(x) => x.ativo
             ? <Pill label={ESTADO_META[x.ativo.estado].label} tone={ESTADO_META[x.ativo.estado].tone} icon={ESTADO_META[x.ativo.estado].icon} />
             : <Pill label="Faltando" tone="muted" icon="pi-question-circle" />} />
-        <p className="pr-vazio iv-mt"><Link to="/ambiente">Abrir Meu Ambiente</Link> para conferir endereços e estado antes de praticar.</p>
+        <p className="pr-vazio iv-mt">Confira endereços e estado do alvo antes de praticar.</p>
       </Secao>
 
       {alvos.length > 0 && (

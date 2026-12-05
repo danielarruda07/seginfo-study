@@ -227,16 +227,6 @@ export const FERRAMENTAS: Ferramenta[] = [
     resultado: 'Estado da detecção.', limites: ['Mostra o que as regras pegam; sem regra, sem alerta.'],
   },
   {
-    id: 'investigacoes', nome: 'Investigações', frente: 'deteccao', to: '/investigacoes', ia: 'nenhuma', exporta: false,
-    resumo: 'Dossiês por janela de tempo: eventos, arquivos, persistência, processos e conexões.', passos: ['Abra um caso e siga a linha do tempo.'],
-    resultado: 'Narrativa do incidente com evidências.', limites: ['Restrito ao ambiente controlado.'],
-  },
-  {
-    id: 'laudos', nome: 'Laudos dos alvos', frente: 'deteccao', to: '/laudos', ia: 'nenhuma', exporta: true,
-    resumo: 'Perícia do que os invasores deixaram nos alvos do honeypot antes de cada reset, com técnicas MITRE.', passos: ['Abra a ficha do alvo e exporte HTML/PDF.'],
-    resultado: 'Laudo pericial exportável.', limites: ['Coleta do honeypot, não de cliente.'],
-  },
-  {
     id: 'artex', nome: 'Caça ao ARTEX', frente: 'deteccao', to: '/artex', ia: 'nenhuma', exporta: false,
     resumo: 'Como detectar e caçar ataques agênticos (ARTEX e afins), por camada, mapeado ao ATT&CK.', passos: ['Use as dicas de hunting no SIEM do cliente.'],
     resultado: 'Hipóteses de caça e sinais.', limites: ['Material defensivo: o framework ofensivo não é embutido.'],
@@ -399,5 +389,4 @@ export const COMO_USAR_POR_ROTA: Record<string, string[]> = {
   '/exposicao': ['exposicao'],
   '/artex': ['artex'],
   '/metodologia': ['metodologia'],
-  '/laudos': ['laudos'],
 };

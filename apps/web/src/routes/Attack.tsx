@@ -138,10 +138,9 @@ export function Attack() {
           const tecnica = getTecnica(x.id);
           return <Pill key={x.id} label={<><span className="mono">{x.id}</span> · {NOME_TECNICA_PERICIA[x.id] ?? tecnica?.nome ?? 'Técnica ATT&CK'} · {x.laudos} laudo(s)</>} />;
         })}</div>
-        <p><Link to="/investigacoes">Abrir os laudos e revisar cada evidência</Link></p>
       </section>}
       <p className="iv-muted in-ciclo-nota">Estudo: {resumo.estudadas}/{resumo.total} técnicas · Prática: {resumo.praticadas}/{resumo.total} técnicas. Esses indicadores de aprendizagem não contam como evidência operacional.</p>
-      <p className="iv-muted"><Link to="/investigacoes">Abrir dossiês para percorrer eventos, arquivos e persistência por janela de ataque</Link></p>
+      <p className="iv-muted">Dossiês por janela de ataque foram retirados do menu.</p>
 
       {pendencias.length > 0 && (
         <StatusStrip tone="warn" icon="pi-exclamation-triangle">

@@ -52,7 +52,7 @@ function Conteudo({ a }: { a: ArtefatoDetalhe }) {
       {(ocorrencias.data ?? []).map((o) => <article className="iv-card" style={{ padding: '.75rem', marginBlock: '.5rem' }} key={o.id}>
         <strong>{o.alvo ?? 'Alvo não informado'}</strong> · {new Date(o.quando).toLocaleString('pt-BR')} · {o.origem}
         {o.caminho && <p><code>{o.caminho}</code></p>}{o.ip && <p>Origem: <code>{o.ip}</code></p>}{o.sessao && <p>Sessão: <code>{o.sessao}</code></p>}
-        {o.origem === 'laudo' && <a href={`/investigacoes?laudo=${encodeURIComponent(o.referencia)}`}>Abrir investigação relacionada</a>}
+        {o.origem === 'laudo' && <span>Laudo de origem: {o.referencia}</span>}
         <details><summary>Contexto preservado</summary><pre className="laudo-pre">{JSON.stringify(o.contexto, null, 2)}</pre></details>
       </article>)}
       {a._count.ocorrencias > 25 && <div className="iv-row">

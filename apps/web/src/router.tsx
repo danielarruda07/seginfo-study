@@ -7,7 +7,6 @@ const Central = lazy(async () => ({ default: (await import('@/routes/Central')).
 const Dashboard = lazy(async () => ({ default: (await import('@/routes/Dashboard')).Dashboard }));
 const Trilhas = lazy(async () => ({ default: (await import('@/routes/Trilhas')).Trilhas }));
 const Topicos = lazy(async () => ({ default: (await import('@/routes/Topicos')).Topicos }));
-const Inventario = lazy(async () => ({ default: (await import('@/routes/Inventario')).Inventario }));
 const Labs = lazy(async () => ({ default: (await import('@/routes/Labs')).Labs }));
 const Range = lazy(async () => ({ default: (await import('@/routes/Range')).Range }));
 const Ferramentas = lazy(async () => ({ default: (await import('@/routes/Ferramentas')).Ferramentas }));
@@ -20,8 +19,6 @@ const Arsenal = lazy(async () => ({ default: (await import('@/routes/Arsenal')).
 const Biblioteca = lazy(async () => ({ default: (await import('@/routes/Biblioteca')).Biblioteca }));
 const Radar = lazy(async () => ({ default: (await import('@/routes/Radar')).Radar }));
 const Wazuh = lazy(async () => ({ default: (await import('@/routes/Wazuh')).Wazuh }));
-const Laudos = lazy(async () => ({ default: (await import('@/routes/Laudos')).Laudos }));
-const Investigacoes = lazy(async () => ({ default: (await import('@/routes/Investigacoes')).Investigacoes }));
 const Artefatos = lazy(async () => ({ default: (await import('@/routes/Artefatos')).Artefatos }));
 const Armazenamento = lazy(async () => ({ default: (await import('@/routes/Armazenamento')).Armazenamento }));
 const Cerebro = lazy(async () => ({ default: (await import('@/routes/Cerebro')).Cerebro }));
@@ -63,7 +60,6 @@ const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', com
 const trilhasRoute = createRoute({ getParentRoute: () => rootRoute, path: '/trilhas', component: Trilhas, beforeLoad: somenteComEstudo });
 const trilhaTopicosRoute = createRoute({ getParentRoute: () => rootRoute, path: '/trilhas/$trilhaId', component: Topicos, beforeLoad: somenteComEstudo });
 const topicosRoute = createRoute({ getParentRoute: () => rootRoute, path: '/topicos', component: Topicos, beforeLoad: somenteComEstudo });
-const ambienteRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ambiente', component: Inventario });
 const labsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/labs', component: Labs });
 const rangeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/range', component: Range });
 const ferramentasRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ferramentas', component: Ferramentas });
@@ -76,8 +72,6 @@ const arsenalRoute = createRoute({ getParentRoute: () => rootRoute, path: '/arse
 const bibliotecaRoute = createRoute({ getParentRoute: () => rootRoute, path: '/biblioteca', component: Biblioteca });
 const radarRoute = createRoute({ getParentRoute: () => rootRoute, path: '/radar', component: Radar });
 const wazuhRoute = createRoute({ getParentRoute: () => rootRoute, path: '/wazuh', component: Wazuh });
-const laudosRoute = createRoute({ getParentRoute: () => rootRoute, path: '/laudos', component: Laudos });
-const investigacoesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/investigacoes', component: Investigacoes });
 const artefatosRoute = createRoute({ getParentRoute: () => rootRoute, path: '/artefatos', component: Artefatos });
 const armazenamentoRoute = createRoute({ getParentRoute: () => rootRoute, path: '/armazenamento', component: Armazenamento });
 const cerebroRoute = createRoute({ getParentRoute: () => rootRoute, path: '/cerebro', component: Cerebro });
@@ -127,7 +121,6 @@ const routeTree = rootRoute.addChildren([
   trilhasRoute,
   trilhaTopicosRoute,
   topicosRoute,
-  ambienteRoute,
   labsRoute,
   rangeRoute,
   ferramentasRoute,
@@ -140,8 +133,6 @@ const routeTree = rootRoute.addChildren([
   bibliotecaRoute,
   radarRoute,
   wazuhRoute,
-  laudosRoute,
-  investigacoesRoute,
   artefatosRoute,
   armazenamentoRoute,
   cerebroRoute,

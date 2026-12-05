@@ -96,7 +96,7 @@ export function GuiaDaTela({ tela, agenteId }: { tela: TelaAgents; agenteId?: st
                     <p className="agd-mudo iv-mt">
                       Por pedido: até {runtime.data.limites.voltas} chamadas ao modelo. Hoje: {runtime.data.custoHoje.execucoes} de {runtime.data.limites.execucoesPorDia} pedidos
                       e {runtime.data.custoHoje.escritasAprovadas} de {runtime.data.limites.escritasAprovadasPorDia} ações de escrita.
-                      "Pronta" quer dizer que as variáveis existem; para provar que conecta, use "Testar conexão" em <Link to="/ambiente" className="agd-link">Meu Ambiente</Link>.
+                      "Pronta" quer dizer que as variáveis existem; para provar que conecta, use "Testar conexão" nas integrações do ambiente.
                     </p>
                   )}
                 </>
