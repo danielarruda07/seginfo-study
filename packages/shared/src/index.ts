@@ -481,6 +481,7 @@ export * from './mascara';
 export * from './linhaBase';
 export * from './awsPostura';
 export * from './respostaAtiva';
+export * from './achados';
 export * from './agentes';
 export * from './versao';
 export * from './relatorioHtml';
