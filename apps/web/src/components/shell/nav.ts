@@ -67,27 +67,22 @@ const SECOES_FIXAS: NavSection[] = [
     ],
   },
   {
-    title: 'Inteligência de ameaças',
+    // Tudo o que é do SegInfo em si: inteligência, laboratório, conhecimento, carreira e sistema (antes em 5 seções)
+    title: 'SEGINFO',
     items: [
       { to: '/ameacas', label: 'Ameaças (KEV)', icon: 'pi-exclamation-triangle' },
       { to: '/attack', label: 'Matriz ATT&CK', icon: 'pi-table' },
-    ],
-  },
-  {
-    title: 'Laboratório',
-    items: [
       { to: '/labs', label: 'Labs', icon: 'pi-desktop' },
       { to: '/range', label: 'Range Vulnerável', icon: 'pi-bullseye' },
       { to: '/documentacao', label: 'Documentação', icon: 'pi-file' },
-    ],
-  },
-  {
-    title: 'Conhecimento',
-    items: [
       { to: '/ajuda', label: 'Ajuda e guia de uso', icon: 'pi-question-circle' },
       { to: '/biblioteca', label: 'Biblioteca', icon: 'pi-bookmark' },
       { to: '/cerebro', label: 'Segundo Cérebro', icon: 'pi-database' },
       { to: '/arsenal', label: 'Arsenal IA', icon: 'pi-sparkles' },
+      { to: '/posts', label: 'LinkedIn', icon: 'pi-linkedin' },
+      { to: '/portfolio', label: 'Portfólio', icon: 'pi-id-card' },
+      { to: '/armazenamento', label: 'Armazenamento', icon: 'pi-cloud' },
+      { to: '/cofre', label: 'Cofre', icon: 'pi-lock' },
     ],
   },
   {
@@ -99,20 +94,6 @@ const SECOES_FIXAS: NavSection[] = [
       { to: '/agents/avaliacoes', label: 'Avaliações', icon: 'pi-check-square' },
       { to: '/agents/auditoria', label: 'Auditoria', icon: 'pi-history' },
       { to: '/agents/aprender', label: 'Aprender', icon: 'pi-graduation-cap' },
-    ],
-  },
-  {
-    title: 'Carreira',
-    items: [
-      { to: '/posts', label: 'LinkedIn', icon: 'pi-linkedin' },
-      { to: '/portfolio', label: 'Portfólio', icon: 'pi-id-card' },
-    ],
-  },
-  {
-    title: 'Sistema',
-    items: [
-      { to: '/armazenamento', label: 'Armazenamento', icon: 'pi-cloud' },
-      { to: '/cofre', label: 'Cofre', icon: 'pi-lock' },
     ],
   },
 ];

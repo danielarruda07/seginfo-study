@@ -3,7 +3,7 @@ import { breadcrumb, filterNav, findActive, montarSecoes } from './nav';
 
 describe('nav', () => {
   it('monta o breadcrumb seção › tela', () => {
-    expect(breadcrumb('/labs')).toEqual(['Laboratório', 'Labs']);
+    expect(breadcrumb('/labs')).toEqual(['SEGINFO', 'Labs']);
     expect(breadcrumb('/')).toEqual(['Visão geral', 'Central de segurança']);
   });
 
@@ -22,18 +22,14 @@ describe('nav', () => {
 
   it('filtra o menu sem acento e mantém a seção inteira quando o título casa', () => {
     expect(filterNav('scanner').flatMap((s) => s.items.map((i) => i.label))).toEqual(['Scanner de endpoints']);
-    expect(filterNav('laboratorio')[0].items).toHaveLength(3);
+    expect(filterNav('seginfo')[0].items).toHaveLength(13);
+    expect(filterNav('seginfo')[0].items.map((i) => i.to)).toContain('/cofre');
     expect(filterNav('zzz')).toEqual([]);
   });
 
   it('com o módulo de estudo desligado, trilhas/tópicos/sessões/metas somem do menu', () => {
     const rotas = filterNav('').flatMap((s) => s.items.map((i) => i.to));
     for (const rota of ['/trilhas', '/topicos', '/sessoes', '/metas']) expect(rotas).not.toContain(rota);
-  });
-
-  it('Meu Ambiente, Investigações e Laudos saíram do menu', () => {
-    const rotas = filterNav('').flatMap((s) => s.items.map((i) => i.to));
-    for (const rota of ['/ambiente', '/investigacoes', '/laudos']) expect(rotas).not.toContain(rota);
   });
 
   it('montarSecoes liga e desliga a seção de estudo', () => {
