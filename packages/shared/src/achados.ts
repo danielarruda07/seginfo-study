@@ -37,6 +37,27 @@ export const SLA_DIAS: Record<SeveridadeAws, number> = { critica: 7, alta: 30, m
 /** Um risco aceito vale no máximo este tempo; depois volta a aberto. */
 export const ACEITE_MAX_DIAS = 180;
 
+// ----------------------------------------------------------------------------- máscara de recurso
+
+/**
+ * Esconde o miolo dos nomes de recurso e o número da conta, mantendo o suficiente para reconhecer.
+ * Determinística: o mesmo recurso gera sempre o mesmo texto, então a chave continua estável entre varreduras.
+ * Ex.: `multitenant-instance-1` -> `mult***-1`; conta `123456789012` -> `********9012`.
+ */
+export function mascararRecurso(texto: string): string {
+  return texto.split(/([:/])/).map((p) => {
+    if (/^\d{12}$/.test(p)) return `********${p.slice(-4)}`;
+    if (p.length >= 10 && !/^[:/]$/.test(p)) return `${p.slice(0, 4)}***${p.slice(-2)}`;
+    return p;
+  }).join('');
+}
+
+/** Aplica a máscara ao recurso e a qualquer menção a ele no título. */
+export function mascararAchado<T extends { recurso: string; titulo: string }>(a: T): T {
+  const m = mascararRecurso(a.recurso);
+  return { ...a, recurso: m, titulo: a.recurso ? a.titulo.split(a.recurso).join(m) : a.titulo };
+}
+
 // ----------------------------------------------------------------------------- comparação de varreduras
 
 export interface DiffVarredura { novos: string[]; reabertos: string[]; corrigidos: string[]; persistentes: string[]; }

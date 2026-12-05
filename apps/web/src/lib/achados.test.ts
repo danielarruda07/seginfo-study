@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACEITE_MAX_DIAS, SLA_DIAS, aceitarRisco, chaveAchado, compararVarreduras, expirarAceites, indicadores, iniciarTratamento, meuDia, pontoDeEvolucao, situacaoSla, type AchadoAws, type RegistroAchado } from '@seginfo/shared';
+import { mascararAchado, mascararRecurso, ACEITE_MAX_DIAS, SLA_DIAS, aceitarRisco, chaveAchado, compararVarreduras, expirarAceites, indicadores, iniciarTratamento, meuDia, pontoDeEvolucao, situacaoSla, type AchadoAws, type RegistroAchado } from '@seginfo/shared';
 
 const DIA = 86_400_000;
 const T0 = Date.parse('2026-11-01T12:00:00Z');
@@ -38,6 +38,19 @@ describe('comparação de varreduras', () => {
     const v2 = compararVarreduras([em, ac], [], T0 + DIA);
     expect(v2.registros.find((r) => r.chave === a.chave)!.status).toBe('corrigido');
     expect(v2.registros.find((r) => r.chave === b.chave)!.status).toBe('risco-aceito');
+  });
+});
+
+describe('máscara de recurso', () => {
+  it('esconde o miolo de nomes longos e o número da conta, e é determinística', () => {
+    expect(mascararRecurso('multitenant-instance-1')).toBe('mult***-1');
+    expect(mascararRecurso('arn:aws:wafv2:us-east-2:123456789012:regional/webacl/WAF_BASIC_PROD/abc')).toBe('arn:aws:wafv2:us-east-2:********9012:regional/webacl/WAF_***OD/abc');
+    expect(mascararRecurso('curto')).toBe('curto');
+    expect(mascararRecurso('multitenant-instance-1')).toBe(mascararRecurso('multitenant-instance-1'));
+  });
+  it('mascara também as menções no título', () => {
+    const r = mascararAchado({ recurso: 'multitenant-instance-1', titulo: 'RDS multitenant-instance-1 sem criptografia' });
+    expect(r).toEqual({ recurso: 'mult***-1', titulo: 'RDS mult***-1 sem criptografia' });
   });
 });
 

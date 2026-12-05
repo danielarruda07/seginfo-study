@@ -53,6 +53,10 @@ const SECOES_FIXAS: NavSection[] = [
     ],
   },
   {
+    title: 'Achados e remediação',
+    items: [{ to: '/achados', label: 'Achados e prazos', icon: 'pi-check-square' }],
+  },
+  {
     // Blue Team: o que os sensores e honeypots viram e a perícia do que ficou nas máquinas
     title: 'Blue Team e honeypot',
     items: [
