@@ -35,8 +35,18 @@ export function montarSecoes(estudoAtivo: boolean): NavSection[] {
 
 const SECOES_FIXAS: NavSection[] = [
   {
-    // Red Team / AppSec: testar aplicações, APIs, endpoints e código (foco atual do Daniel)
-    title: 'Pentest de aplicação',
+    // Ofensiva contra sistemas, nuvem e metodologia de intrusão
+    title: 'RedTeam',
+    items: [
+      { to: '/prompts', label: 'Prompts de pentest', icon: 'pi-comments' },
+      { to: '/pentest-aws', label: 'Pentest de nuvem (AWS)', icon: 'pi-cloud' },
+      { to: '/metodologia', label: 'Metodologia de Pentest', icon: 'pi-sitemap' },
+      { to: '/ferramentas', label: 'Arsenal de Ferramentas', icon: 'pi-wrench' },
+    ],
+  },
+  {
+    // Segurança de aplicações: APIs, endpoints, webhooks e código
+    title: 'AppSec',
     items: [
       { to: '/scanner', label: 'Scanner de endpoints', icon: 'pi-bolt' },
       { to: '/console', label: 'Console de requisições', icon: 'pi-send' },
@@ -44,12 +54,6 @@ const SECOES_FIXAS: NavSection[] = [
       { to: '/webhooks', label: 'Testes de webhook', icon: 'pi-link' },
       { to: '/descoberta-conteudo', label: 'Descoberta de conteúdo', icon: 'pi-search-plus' },
       { to: '/revisao-codigo', label: 'Revisão de código (IA)', icon: 'pi-code' },
-      { to: '/prompts', label: 'Prompts de pentest', icon: 'pi-comments' },
-      { to: '/exposicao', label: 'Minha exposição', icon: 'pi-globe' },
-      { to: '/artex', label: 'Caça ao ARTEX', icon: 'pi-compass' },
-      { to: '/pentest-aws', label: 'Pentest de nuvem (AWS)', icon: 'pi-cloud' },
-      { to: '/metodologia', label: 'Metodologia de Pentest', icon: 'pi-sitemap' },
-      { to: '/ferramentas', label: 'Arsenal de Ferramentas', icon: 'pi-wrench' },
     ],
   },
   {
@@ -62,6 +66,7 @@ const SECOES_FIXAS: NavSection[] = [
     items: [
       { to: '/radar', label: 'Radar', icon: 'pi-eye' },
       { to: '/wazuh', label: 'Wazuh', icon: 'pi-shield' },
+      { to: '/artex', label: 'Caça ao ARTEX', icon: 'pi-compass' },
       { to: '/artefatos', label: 'Biblioteca de artefatos', icon: 'pi-folder-open' },
       { to: '/limpeza', label: 'Limpar dados antigos', icon: 'pi-trash' },
     ],
@@ -74,6 +79,7 @@ const SECOES_FIXAS: NavSection[] = [
       { to: '/attack', label: 'Matriz ATT&CK', icon: 'pi-table' },
       { to: '/labs', label: 'Labs', icon: 'pi-desktop' },
       { to: '/range', label: 'Range Vulnerável', icon: 'pi-bullseye' },
+      { to: '/exposicao', label: 'Minha exposição', icon: 'pi-globe' },
       { to: '/documentacao', label: 'Documentação', icon: 'pi-file' },
       { to: '/ajuda', label: 'Ajuda e guia de uso', icon: 'pi-question-circle' },
       { to: '/biblioteca', label: 'Biblioteca', icon: 'pi-bookmark' },

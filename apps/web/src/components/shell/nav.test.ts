@@ -22,7 +22,7 @@ describe('nav', () => {
 
   it('filtra o menu sem acento e mantém a seção inteira quando o título casa', () => {
     expect(filterNav('scanner').flatMap((s) => s.items.map((i) => i.label))).toEqual(['Scanner de endpoints']);
-    expect(filterNav('seginfo')[0].items).toHaveLength(13);
+    expect(filterNav('seginfo')[0].items).toHaveLength(14);
     expect(filterNav('seginfo')[0].items.map((i) => i.to)).toContain('/cofre');
     expect(filterNav('zzz')).toEqual([]);
   });
