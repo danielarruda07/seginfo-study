@@ -37,7 +37,19 @@ export const listarAtividades = (f: { desde?: string; ate?: string; alvo?: Ativi
 
 /** Baixa o backup cifrado do módulo (o servidor não consegue abrir; só a sua chave privada). */
 export async function baixarBackupModulo(): Promise<{ nome: string; bytes: number }> {
-  const r = await http.get<Blob>('/seguranca/backup', { responseType: 'blob' });
+  let r: Awaited<ReturnType<typeof http.get<Blob>>>;
+  try {
+    r = await http.get<Blob>('/seguranca/backup', { responseType: 'blob' });
+  } catch (e) {
+    // com responseType blob, o erro JSON do servidor também chega como Blob: lê o texto para mostrar o motivo
+    const resp = (e as { response?: { status?: number; data?: unknown } }).response;
+    let motivo = '';
+    if (resp?.data instanceof Blob) {
+      const txt = await resp.data.text().catch(() => '');
+      try { motivo = String((JSON.parse(txt) as { error?: string }).error ?? ''); } catch { motivo = txt.slice(0, 200); }
+    }
+    throw { response: { status: resp?.status, data: { error: motivo || `Não foi possível gerar o backup (HTTP ${resp?.status ?? 'sem resposta'}).` } } };
+  }
   const disp = String(r.headers['content-disposition'] ?? '');
   const nome = /filename="([^"]+)"/.exec(disp)?.[1] ?? 'seginfo-achados.sgb';
   const url = URL.createObjectURL(r.data);
