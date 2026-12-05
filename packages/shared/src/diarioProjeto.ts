@@ -26,6 +26,18 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-05-menu-seginfo',
+    data: '2026-12-05',
+    titulo: 'Menu que conta a historia do projeto: cinco secoes viram uma',
+    descricao:
+      'O menu tinha cinco secoes separadas para inteligencia, laboratorio, conhecimento, carreira e sistema. Na pratica, ' +
+      'era uma so coisa: o SegInfo. Agora essas telas ficam numa secao unica, SEGINFO. Junto, saem do app as telas ' +
+      'que so mostravam o ambiente antigo de laboratorio. Licao: o que nao e mais usado nao precisa de menu; apagar a ' +
+      'tela do menu e reversivel, apagar dado e que nao e.',
+    categoria: 'funcionalidade',
+    tags: ['menu', 'ux', 'limpeza'],
+  },
+  {
     id: 'proj-2026-12-05-limpar-laboratorio-antigo',
     data: '2026-12-05',
     titulo: 'Quando o laboratorio velho polui a visao da producao: apagar com seguranca',
