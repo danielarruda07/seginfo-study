@@ -26,6 +26,21 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-05-limpar-laboratorio-antigo',
+    data: '2026-12-05',
+    titulo: 'Quando o laboratorio velho polui a visao da producao: apagar com seguranca',
+    descricao:
+      'O app guardava meses de eventos de honeypot, laudos e artefatos do laboratorio antigo, e tudo isso aparecia ao lado do que ' +
+      'importa agora, a producao. Faltava um jeito de apagar: nenhuma rota removia esses dados, so a retencao por tempo. A tela nova ' +
+      'primeiro conta (por ambiente e fonte, com datas), depois apaga so o que for marcado e pede uma palavra de confirmacao. ' +
+      'A seguranca esta no desenho: o catalogo de categorias e fechado e nao tem producao, entao nao existe pedido que a apague; ' +
+      'tudo e filtrado pelo dono dos dados; favoritos ficam por padrao. Dois limites ficam escritos na propria tela: ela nao limpa o ' +
+      'SIEM (agentes e indices antigos saem do lado do Wazuh) nem os backups ja enviados. Junto, a tela do Wazuh virou abas e ' +
+      'passou a abrir em producao, porque o padrao certo e mostrar o que esta valendo, nao o que sobrou.',
+    categoria: 'funcionalidade',
+    tags: ['wazuh', 'limpeza', 'privacidade', 'ux', 'retencao'],
+  },
+  {
     id: 'proj-2026-12-05-achados-remediacao',
     data: '2026-12-05',
     titulo: 'Achados com dono e prazo: da varredura ao acompanhamento, sem guardar o que nao precisa',

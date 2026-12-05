@@ -65,6 +65,7 @@ const SECOES_FIXAS: NavSection[] = [
       { to: '/investigacoes', label: 'Investigações', icon: 'pi-search' },
       { to: '/laudos', label: 'Laudos dos alvos', icon: 'pi-file-check' },
       { to: '/artefatos', label: 'Biblioteca de artefatos', icon: 'pi-folder-open' },
+      { to: '/limpeza', label: 'Limpar dados antigos', icon: 'pi-trash' },
     ],
   },
   {

@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import { TabView, TabPanel } from 'primereact/tabview';
 import { useQuery } from '@tanstack/react-query';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
@@ -34,7 +36,6 @@ const hora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle:
 const campo = (v: unknown) => typeof v === 'string' || typeof v === 'number' ? String(v) : '—';
 
 const idDoAgente = (a: { id?: string | null; name?: string | null }) => String(a.id ?? a.name ?? '');
-const rolarPara = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 const toneDoAgente = (status?: string | null): 'ok' | 'danger' | 'warning' => (status === 'active' ? 'ok' : status === 'disconnected' ? 'danger' : 'warning');
 
 export function Wazuh() {
@@ -44,6 +45,7 @@ export function Wazuh() {
   const [buscaRaw, setBuscaRaw] = useState('');
   const [page, setPage] = useState(0);
   const [ordem, setOrdem] = useState<{ campo: string; direcao: 'asc' | 'desc' }>({ campo: 'ocorridoEm', direcao: 'desc' });
+  const [aba, setAba] = useState(0);
   const [filtroAgente, setFiltroAgente] = useState<'todos' | 'active' | 'disconnected'>('todos');
   const busca = useDebounce(buscaRaw, 300);
   const status = useQuery({ queryKey: ['wazuh', 'status', ambiente], queryFn: () => getWazuhStatus(ambiente), refetchInterval: 60_000, retry: false });
@@ -91,6 +93,15 @@ export function Wazuh() {
         </StatusStrip>
       )}
 
+      {ambiente !== 'producao' && (
+        <StatusStrip tone="warn" icon="pi-filter">
+          Você está vendo <strong>{rotuloAmbiente(ambiente)}</strong>, não só produção. Para esconder o laboratório antigo, escolha Produção acima;
+          para apagar o que sobrou dele, use <Link to="/limpeza">Limpar dados antigos</Link>.
+        </StatusStrip>
+      )}
+
+      <TabView activeIndex={aba} onTabChange={(e) => setAba(e.index)} className="iv-mt">
+      <TabPanel header="Visão geral" leftIcon="pi pi-chart-bar mr-2">
       {s?.manager?.daemons && s.manager.daemons.length > 0 && (
         <section className="iv-card iv-mt" aria-labelledby="wazuh-manager">
           <div className="iv-row iv-wrap" style={{ justifyContent: 'space-between' }}>
@@ -109,12 +120,13 @@ export function Wazuh() {
       )}
 
       <div className="iv-kpis iv-mt">
-        <Kpi label="Agentes cadastrados" value={s?.agentes?.total ?? '—'} icon="pi-server" active={filtroAgente === 'todos'} onClick={() => setFiltroAgente('todos')} />
+        <Kpi label="Agentes cadastrados" value={s?.agentes?.total ?? '—'} icon="pi-server" active={filtroAgente === 'todos'} onClick={() => { setFiltroAgente('todos'); setAba(2); }} />
         <Kpi label="Ativos" value={s?.agentes?.contagens.active ?? '—'} icon="pi-check-circle" active={filtroAgente === 'active'}
-          onClick={() => setFiltroAgente(filtroAgente === 'active' ? 'todos' : 'active')} />
-        <Kpi label="Desconectados" value={s?.agentes?.contagens.disconnected ?? '—'} icon="pi-times-circle" active={filtroAgente === 'disconnected'}
-          onClick={() => setFiltroAgente(filtroAgente === 'disconnected' ? 'todos' : 'disconnected')} />
-        <Kpi label="Alertas encaminhados" value={alertas.data?.total ?? '—'} icon="pi-bell" hint={`últimos ${dias} dia(s)`} onClick={() => rolarPara('wazuh-alertas')} />
+          onClick={() => { setFiltroAgente(filtroAgente === 'active' ? 'todos' : 'active'); setAba(2); }} />
+        <Kpi label="Desconectados" value={s?.agentes?.contagens.disconnected ?? '—'} icon="pi-times-circle" tone={(s?.agentes?.contagens.disconnected ?? 0) > 0 ? 'warning' : undefined} active={filtroAgente === 'disconnected'}
+          hint={(s?.agentes?.contagens.disconnected ?? 0) > 0 ? 'agente antigo? veja a aba Agentes' : undefined}
+          onClick={() => { setFiltroAgente(filtroAgente === 'disconnected' ? 'todos' : 'disconnected'); setAba(2); }} />
+        <Kpi label="Alertas encaminhados ao Radar" value={alertas.data?.total ?? '—'} icon="pi-bell" hint={`últimos ${dias} dia(s)`} onClick={() => setAba(1)} />
       </div>
 
       {indexadorConfigurado && (
@@ -140,10 +152,15 @@ export function Wazuh() {
               <BarrasHorizontais itens={(resumo.data?.principaisAgentes ?? []).slice(0, 3)} vazio="Nenhum agente com alertas neste período." />
             </div>
           </div>
-          <p className="in-muted-p">Os números vêm direto do indexador e podem ser maiores que os da tabela abaixo, que mostra só o recorte encaminhado ao Radar.</p>
+          <p className="in-muted-p">
+            Os números vêm direto do indexador e podem ser maiores que os da aba Alertas, que mostra só o recorte encaminhado ao Radar.
+            O indexador separa apenas produção (agentes <code>prod-*</code>): "Laboratório" e "Não classificado" mostram o mesmo conjunto, o resto.
+          </p>
         </section>
       )}
+      </TabPanel>
 
+      <TabPanel header={`Agentes${s?.agentes?.total != null ? ` (${s.agentes.total})` : ''}`} leftIcon="pi pi-server mr-2">
       {s?.agentes?.items && s.agentes.items.length > 0 && (
         <section className="iv-card iv-mt" aria-labelledby="wazuh-agentes">
           <div className="iv-row iv-wrap" style={{ justifyContent: 'space-between' }}>
@@ -172,20 +189,10 @@ export function Wazuh() {
           </div>
         </section>
       )}
+      {!(s?.agentes?.items && s.agentes.items.length > 0) && <p className="iv-muted iv-mt">Nenhum agente para mostrar neste ambiente.</p>}
+      </TabPanel>
 
-      {agSel.item && (
-        <DetailDrawer {...agSel.nav} ariaLabel="Ficha do agente Wazuh" kind={{ icon: 'pi-server', label: 'Agente monitorado' }}
-          status={<Pill label={agSel.item.status ?? 'desconhecido'} tone={toneDoAgente(agSel.item.status)} />}
-          title={agSel.item.name ?? `Agente ${agSel.item.id ?? 'sem ID'}`}
-          subtitle={`ID ${agSel.item.id ?? '—'} · ${rotuloAmbiente(agSel.item.ambiente)}`}>
-          <DetailFields items={[
-            ['Status', agSel.item.status ?? '—'], ['Ambiente', rotuloAmbiente(agSel.item.ambiente)],
-            ['Endereço IP', agSel.item.ip ?? 'não informado'], ['Sistema operacional', agSel.item.os ?? 'não informado'],
-            ['Versão do agente', agSel.item.version ?? '—'], ['Último contato', agSel.item.lastKeepAlive ? hora(agSel.item.lastKeepAlive) : '—'],
-          ]} />
-        </DetailDrawer>
-      )}
-
+      <TabPanel header={`Alertas${alertas.data?.total != null ? ` (${alertas.data.total.toLocaleString('pt-BR')})` : ''}`} leftIcon="pi pi-bell mr-2">
       <section id="wazuh-alertas" className="iv-card iv-mt" aria-labelledby="wazuh-alertas-titulo">
         <div className="iv-row iv-wrap" style={{ justifyContent: 'space-between', marginBottom: '.75rem' }}>
           <div><h3 id="wazuh-alertas-titulo" style={{ margin: 0 }}>Alertas encaminhados</h3>
@@ -216,6 +223,22 @@ export function Wazuh() {
           }} />
         </DataTable>
       </section>
+
+      </TabPanel>
+      </TabView>
+
+      {agSel.item && (
+        <DetailDrawer {...agSel.nav} ariaLabel="Ficha do agente Wazuh" kind={{ icon: 'pi-server', label: 'Agente monitorado' }}
+          status={<Pill label={agSel.item.status ?? 'desconhecido'} tone={toneDoAgente(agSel.item.status)} />}
+          title={agSel.item.name ?? `Agente ${agSel.item.id ?? 'sem ID'}`}
+          subtitle={`ID ${agSel.item.id ?? '—'} · ${rotuloAmbiente(agSel.item.ambiente)}`}>
+          <DetailFields items={[
+            ['Status', agSel.item.status ?? '—'], ['Ambiente', rotuloAmbiente(agSel.item.ambiente)],
+            ['Endereço IP', agSel.item.ip ?? 'não informado'], ['Sistema operacional', agSel.item.os ?? 'não informado'],
+            ['Versão do agente', agSel.item.version ?? '—'], ['Último contato', agSel.item.lastKeepAlive ? hora(agSel.item.lastKeepAlive) : '—'],
+          ]} />
+        </DetailDrawer>
+      )}
 
       {sel.item && (
         <DetailDrawer {...sel.nav} wide ariaLabel="Detalhe do alerta Wazuh"
