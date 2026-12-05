@@ -26,6 +26,18 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-05-menu-redteam-appsec',
+    data: '2026-12-05',
+    titulo: 'Dois jeitos de atacar: aplicacao e time inteiro',
+    descricao:
+      'Pentest de aplicacao juntava coisas diferentes: testar uma API ou um webhook e planejar uma intrusao completa ' +
+      'sao trabalhos distintos. O menu agora separa as duas coisas. AppSec reune o que mexe em aplicacoes e codigo; ' +
+      'RedTeam reune o que fala de sistemas, nuvem e metodologia. Caca a ataques e defesa, por isso foi para o Blue Team. ' +
+      'Licao: o menu e uma forma de pensar o trabalho, e quando um grupo mistura duas coisas, a separacao ja e uma parte do aprendizado.',
+    categoria: 'funcionalidade',
+    tags: ['menu', 'redteam', 'appsec'],
+  },
+  {
     id: 'proj-2026-12-05-menu-seginfo',
     data: '2026-12-05',
     titulo: 'Menu que conta a historia do projeto: cinco secoes viram uma',
