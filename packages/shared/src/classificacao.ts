@@ -102,6 +102,8 @@ export interface CategoriaAlerta extends Classificacao { id: string; rotulo: str
  */
 export const CATEGORIAS_ALERTA: readonly CategoriaAlerta[] = [
   { id: 'resposta-ativa', rotulo: 'Resposta ativa (propostas)', frente: 'secops', plataforma: 'siem', assunto: 'Resposta ativa', faixas: [[100800, 100819]], palavras: ['resposta ativa'] },
+  // Regras locais que vigiam falhas já conhecidas (achados de revisão de código ainda não corrigidos).
+  { id: 'falha-conhecida', rotulo: 'Exploração de falha conhecida', frente: 'appops', plataforma: 'aplicacao', assunto: 'APIs e aplicação', faixas: [[101000, 101499]], palavras: [] },
   { id: 'transacoes', rotulo: 'Transações e fraude', frente: 'secops', plataforma: 'aplicacao', assunto: 'Fraude e transações', faixas: [[100600, 100612]], palavras: ['pix', 'saque', 'deposito', 'transac'] },
   { id: 'login-massa', rotulo: 'Login em massa (spray)', frente: 'identidade', plataforma: 'aws', assunto: 'Login e contas dos apps', faixas: [[100681, 100683]], palavras: ['spray', 'login em massa'] },
   { id: 'login-contas', rotulo: 'Login e contas (Cognito)', frente: 'identidade', plataforma: 'aws', assunto: 'Login e contas dos apps', faixas: [[100640, 100680]], palavras: ['cognito', 'cadastro', 'troca de senha'] },
@@ -178,6 +180,7 @@ export function criticidadeDoAlerta(det: Record<string, unknown>, extra: { ipOri
   const agrupados = Number(det.agrupados ?? 0);
 
   if (cat.id === 'resposta-ativa') subir('alta', 'Proposta de resposta ativa aguardando decisão.');
+  if (cat.id === 'falha-conhecida') subir('alta', 'Tentativa contra falha conhecida que ainda não foi corrigida.');
   if (cat.id === 'login-massa') subir(extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success', 'aprovad']) ? 'critica' : 'alta',
     extra.acao === 'login_ok' || tem(desc, ['sucesso', 'success', 'aprovad']) ? 'Login em massa com pelo menos um acesso bem-sucedido.' : 'Login em massa (spray) contra os apps.');
   if (cat.id === 'transacoes') subir('alta', 'Sinal de fraude em transação: impacto financeiro direto.');

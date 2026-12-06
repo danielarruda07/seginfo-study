@@ -88,6 +88,12 @@ describe('criticidade revista dos alertas', () => {
     expect(criticidadeDoAlerta({ regra: '100801', nivel: 3 }).nivel).toBe('alta');
     expect(criticidadeDoAlerta({ regra: '100510', nivel: 5, descricao: 'CloudTrail StopLogging' }).nivel).toBe('critica');
   });
+  it('regras de falha conhecida (101000-101499) viram categoria própria e no mínimo alta', () => {
+    expect(categoriaDoAlerta({ regra: '101205', descricao: 'WAF' }).id).toBe('falha-conhecida');
+    expect(categoriaDoAlerta({ regra: '101500' }).id).not.toBe('falha-conhecida');
+    expect(criticidadeDoAlerta({ regra: '101310', nivel: 7 }).nivel).toBe('alta');
+    expect(criticidadeDoAlerta({ regra: '101101', nivel: 13 }).nivel).toBe('critica');
+  });
   it('nunca rebaixa o nível do Wazuh e explica cada aumento', () => {
     const r = criticidadeDoAlerta({ regra: '100705', nivel: 13, decisao: 'bloqueado' });
     expect(r).toEqual({ nivel: 'critica', base: 'critica', motivos: [] });

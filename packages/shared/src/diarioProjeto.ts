@@ -26,6 +26,20 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-08-falhas-conhecidas',
+    data: '2026-12-08',
+    titulo: 'Enquanto a falha nao e corrigida, alguem precisa estar olhando para ela',
+    descricao:
+      'Uma revisao de codigo termina com uma lista de falhas, mas a correcao leva semanas e precisa de homologacao. Nesse intervalo, ' +
+      'a falha continua exploravel. A resposta foi mapear cada achado para um sinal observavel: alguns viram regra no SIEM ' +
+      '(webhook aceito de origem desconhecida, varias falhas seguidas de sucesso da mesma origem), outros so aparecem em um controle ' +
+      'de nuvem ou do repositorio, e uma parte nao deixa rastro nenhum, o que tambem precisa ficar escrito. O painel ganhou uma ' +
+      'categoria propria para essas regras, sempre com criticidade alta. Licao: o relatorio diz onde esta a porta aberta; a deteccao ' +
+      'diz se alguem ja esta passando por ela.',
+    categoria: 'seguranca',
+    tags: ['wazuh', 'siem', 'deteccao', 'appsec', 'blue-team'],
+  },
+  {
     id: 'proj-2026-12-08-criticidade-alertas',
     data: '2026-12-08',
     titulo: 'Nenhum alerta alto nao quer dizer que nada e grave',

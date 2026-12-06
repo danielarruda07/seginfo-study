@@ -8,6 +8,7 @@ A versão aparece no rodapé do menu lateral (`v0.17.0 · build dd/mm hh:mm`) e 
 
 | Versão | Data | O que entrou |
 |---|---|---|
+| 0.84.0 | 08/12/2026 | Painel Wazuh: nova categoria **Exploração de falha conhecida** para as regras locais da faixa 101000-101499, que vigiam falhas já levantadas em revisão de código e ainda não corrigidas. Esses alertas entram com criticidade no mínimo **Alta**, com o motivo escrito. Para chegarem ao painel, a faixa precisa estar em `APP_LOGS_REGRAS` no forwarder. |
 | 0.83.4 | 08/12/2026 | Painel Wazuh: contadores por criticidade e categoria e os filtros por categoria/criticidade passam a considerar até 50 mil alertas da janela (antes, só os 5 mil mais recentes), lendo só os campos usados no cálculo; a página filtrada busca o alerta completo só para as linhas exibidas. |
 | 0.83.3 | 08/12/2026 | Backup do módulo: a tela mostra o motivo real da falha (ex.: chave pública não configurada) e o código HTTP, em vez de "Não foi possível gerar o backup". |
 | 0.83.2 | 08/12/2026 | Categorias do Wazuh: a regra 100680 (falha de login do Cognito, pai do spray) passa de "Login em massa" para "Login e contas"; o spray é 100681-100683. |
