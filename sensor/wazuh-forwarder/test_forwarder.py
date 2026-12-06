@@ -330,6 +330,15 @@ class AppLogTest(unittest.TestCase):
         finally:
             fw.IGNORAR[:] = antes
 
+    def test_app_producao_vence_nome_hml(self):
+        antes = list(fw.APP_PRODUCAO)
+        try:
+            fw.APP_PRODUCAO[:] = ['loja-hml']
+            self.assertEqual(fw.converter(self.alerta())['detalhes']['estagio'], 'producao')
+        finally:
+            fw.APP_PRODUCAO[:] = antes
+        self.assertEqual(fw.converter(self.alerta())['detalhes']['estagio'], 'nao-producao')
+
     def test_sem_campos_no_decoder_le_o_full_log(self):
         a = self.alerta()
         a['data'] = {}

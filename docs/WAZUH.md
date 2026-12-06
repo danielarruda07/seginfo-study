@@ -73,3 +73,5 @@ Regras locais de nível `APP_LOGS_NIVEL_SEM_CAMPOS` (padrão 8) ou mais seguem m
 
 ### Falhas conhecidas (v0.84.0)
 A faixa `101000-101499` é reservada para regras que vigiam a exploração de falhas já conhecidas (achados de revisão de código ainda abertos). No app elas caem na categoria **Exploração de falha conhecida** e a criticidade revista é no mínimo Alta. Inclua a faixa em `APP_LOGS_REGRAS` (ex.: `100300-100303,100500-100630,100632-100899,101000-101499`) para os alertas chegarem ao painel. As regras e os dados reais ficam fora do repositório.
+
+O estágio (produção ou não) sai do nome do app e do log group. Quando um app de produção tem nome com hml, dev ou staging, liste-o em `APP_PRODUCAO` no `/etc/seginfo-forwarder.env`.
