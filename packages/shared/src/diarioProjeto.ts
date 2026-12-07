@@ -26,6 +26,19 @@ export interface EntradaDiario {
 
 export const DIARIO_PROJETO: EntradaDiario[] = [
   {
+    id: 'proj-2026-12-08-biblioteca-documentos',
+    data: '2026-12-08',
+    titulo: 'Documento que ninguem acha e documento que nao existe',
+    descricao:
+      'Relatorios, achados e runbooks eram gerados por varias ferramentas em varias maquinas, e a pergunta "onde esta aquele ' +
+      'relatorio?" custava mais do que escrever outro. A resposta foi uma biblioteca no proprio app: o arquivo original e o texto ' +
+      'extraido ficam no banco, a classificacao (sistema, assunto, tipo) e sugerida pelo nome e pela pasta, sem IA, e a pessoa so ' +
+      'confirma. Arquivos repetidos sao reconhecidos pelo hash e ignorados, e a busca devolve o trecho onde a palavra aparece. ' +
+      'Licao: organizar nao pode ser pre-requisito para guardar; guarde primeiro, sugira a ordem depois e deixe a revisao em um clique.',
+    categoria: 'funcionalidade',
+    tags: ['documentacao', 'governanca', 'busca', 'segundo-cerebro'],
+  },
+  {
     id: 'proj-2026-12-08-falhas-conhecidas',
     data: '2026-12-08',
     titulo: 'Enquanto a falha nao e corrigida, alguem precisa estar olhando para ela',

@@ -490,3 +490,4 @@ export * from './relatorioHtml';
 export * from './analiseSeguranca';
 export * from './classificacao';
 export * from './relatorioMitigacao';
+export * from './biblioteca';

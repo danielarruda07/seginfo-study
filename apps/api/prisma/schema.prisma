@@ -51,6 +51,7 @@ model Usuario {
   tarefasSeguranca TarefaSeguranca[]
   documentosSeguranca DocumentoSeguranca[]
   atividadesSeguranca AtividadeSeguranca[]
+  bibliotecaDocumentos BibliotecaDocumento[]
 }
 
 // Biblioteca permanente, independente da retenção do Radar e do reset dos alvos.
@@ -832,4 +833,34 @@ model AtividadeSeguranca {
   detalhe   String?
 
   @@index([usuarioId, quando])
+}
+
+// Biblioteca de documentos (segundo cerebro): arquivo original + texto extraido, busca por assunto e palavra-chave.
+model BibliotecaDocumento {
+  id            String   @id @default(cuid())
+  usuarioId     String
+  usuario       Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  sha256        String
+  nomeArquivo   String
+  caminho       String   @default("")
+  mime          String   @default("")
+  tamanho       Int
+  arquivo       Bytes
+  texto         String   @default("")
+  extracao      String   @default("ok") // ok | vazia | falhou | nao_suportado
+  titulo        String
+  empresa       String   @default("ether")
+  sistema       String   @default("geral")
+  assunto       String   @default("outros")
+  tipo          String   @default("referencia")
+  tags          String[] @default([])
+  dataDocumento String?
+  confianca     String   @default("baixa")
+  revisao       String   @default("a-revisar") // a-revisar | confirmado
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@unique([usuarioId, sha256])
+  @@index([usuarioId, revisao])
+  @@index([usuarioId, sistema, assunto, tipo])
 }

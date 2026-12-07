@@ -58,7 +58,10 @@ const SECOES_FIXAS: NavSection[] = [
   },
   {
     title: 'Achados e remediação',
-    items: [{ to: '/achados', label: 'Achados, tarefas e base', icon: 'pi-check-square' }],
+    items: [
+      { to: '/achados', label: 'Achados, tarefas e base', icon: 'pi-check-square' },
+      { to: '/documentos', label: 'Biblioteca de documentos', icon: 'pi-folder-open' },
+    ],
   },
   {
     // Blue Team: o que os sensores e honeypots viram e a perícia do que ficou nas máquinas

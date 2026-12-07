@@ -27,6 +27,7 @@ const Ameacas = lazy(async () => ({ default: (await import('@/routes/Ameacas')).
 const Exposicao = lazy(async () => ({ default: (await import('@/routes/Exposicao')).Exposicao }));
 const ArtexCaca = lazy(async () => ({ default: (await import('@/routes/ArtexCaca')).ArtexCaca }));
 const Limpeza = lazy(async () => ({ default: (await import('@/routes/Limpeza')).Limpeza }));
+const BibliotecaDocumentos = lazy(async () => ({ default: (await import('@/routes/BibliotecaDocumentos')).BibliotecaDocumentos }));
 const Achados = lazy(async () => ({ default: (await import('@/routes/Achados')).Achados }));
 const RevisaoCodigo = lazy(async () => ({ default: (await import('@/routes/RevisaoCodigo')).RevisaoCodigo }));
 const Ajuda = lazy(async () => ({ default: (await import('@/routes/Ajuda')).Ajuda }));
@@ -79,6 +80,7 @@ const attackRoute = createRoute({ getParentRoute: () => rootRoute, path: '/attac
 const ameacasRoute = createRoute({ getParentRoute: () => rootRoute, path: '/ameacas', component: Ameacas });
 const exposicaoRoute = createRoute({ getParentRoute: () => rootRoute, path: '/exposicao', component: Exposicao });
 const limpezaRoute = createRoute({ getParentRoute: () => rootRoute, path: '/limpeza', component: Limpeza });
+const documentosRoute = createRoute({ getParentRoute: () => rootRoute, path: '/documentos', component: BibliotecaDocumentos });
 const achadosRoute = createRoute({ getParentRoute: () => rootRoute, path: '/achados', component: Achados });
 const revisaoCodigoRoute = createRoute({ getParentRoute: () => rootRoute, path: '/revisao-codigo', component: RevisaoCodigo });
 const artexRoute = createRoute({ getParentRoute: () => rootRoute, path: '/artex', component: ArtexCaca });
@@ -148,6 +150,7 @@ const routeTree = rootRoute.addChildren([
   descobertaConteudoRoute,
   revisaoCodigoRoute,
   achadosRoute,
+  documentosRoute,
   limpezaRoute,
   artexRoute,
   ajudaRoute,

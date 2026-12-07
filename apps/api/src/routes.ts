@@ -29,6 +29,7 @@ import { registerAchadosRoutes } from './achados.js';
 import { registerLimpezaRoutes } from './limpeza.js';
 import { registerSegurancaRoutes } from './seguranca.js';
 import { registerAtividadesRoutes } from './atividades.js';
+import { registerBibliotecaRoutes } from './biblioteca.js';
 import { exigirSessaoCofre, registerCofre2faRoutes, registrarEvento } from './cofre2fa.js';
 
 /** Registra todas as rotas de estado do usuário, todas protegidas por requireUser. */
@@ -339,4 +340,5 @@ export async function registerStateRoutes(app: FastifyInstance) {
   registerLimpezaRoutes(app);
   registerSegurancaRoutes(app);
   registerAtividadesRoutes(app);
+  registerBibliotecaRoutes(app);
 }
