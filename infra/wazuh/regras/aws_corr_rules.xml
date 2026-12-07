@@ -1,0 +1,107 @@
+<!--
+  Regras de correlação AWS (CloudTrail) — conta Ether 891376972147
+  Criado 2026-12-03. Ancoradas no grupo aws_cloudtrail. IDs 100500-100579.
+  Atômicas em nível baixo; correlações (frequency) em nível alto.
+-->
+<group name="amazon,aws,correlacao_aws,">
+
+  <!-- ====== AccessDenied em rajada ====== -->
+  <rule id="100500" level="3">
+    <if_group>amazon</if_group>
+    <field name="aws.errorCode">AccessDenied|UnauthorizedOperation|Client.UnauthorizedOperation</field>
+    <description>AWS: acao negada para $(aws.userIdentity.arn) ($(aws.eventName))</description>
+  </rule>
+  <rule id="100501" level="10" frequency="8" timeframe="300">
+    <if_matched_sid>100500</if_matched_sid>
+    <same_field>aws.userIdentity.arn</same_field>
+    <description>AWS: rajada de AccessDenied do mesmo principal (enumeracao/credencial comprometida)</description>
+    <mitre><id>T1526</id></mitre>
+  </rule>
+
+  <!-- ====== Enumeracao de IAM (so IAM, nao Cognito) ====== -->
+  <rule id="100510" level="3">
+    <if_group>amazon</if_group>
+    <field name="aws.eventSource">iam.amazonaws.com</field>
+    <field name="aws.eventName">GetAccountAuthorizationDetails|ListUsers|ListRoles|ListPolicies|ListAccessKeys|GetAccountSummary|ListGroupsForUser|SimulatePrincipalPolicy|ListAttachedUserPolicies|ListAttachedRolePolicies</field>
+    <description>AWS: enumeracao de IAM ($(aws.eventName))</description>
+  </rule>
+  <rule id="100511" level="8" frequency="6" timeframe="300">
+    <if_matched_sid>100510</if_matched_sid>
+    <same_field>aws.userIdentity.arn</same_field>
+    <description>AWS: enumeracao ampla de IAM pelo mesmo principal</description>
+    <mitre><id>T1087</id></mitre>
+  </rule>
+
+  <!-- ====== S3: acesso publico alterado ====== -->
+  <rule id="100520" level="12">
+    <if_group>amazon</if_group>
+    <field name="aws.eventName">PutBucketAcl|PutBucketPolicy|DeletePublicAccessBlock|PutBucketPublicAccessBlock|DeleteBucketPolicy</field>
+    <description>AWS: alteracao de acesso publico em bucket S3 ($(aws.eventName)) por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1530</id></mitre>
+  </rule>
+
+  <!-- ====== Segredos: pico de leitura ====== -->
+  <rule id="100530" level="3">
+    <if_group>amazon</if_group>
+    <field name="aws.eventName">GetSecretValue</field>
+    <description>AWS: leitura de segredo (GetSecretValue) por $(aws.userIdentity.arn)</description>
+  </rule>
+  <rule id="100531" level="10" frequency="10" timeframe="300">
+    <if_matched_sid>100530</if_matched_sid>
+    <same_field>aws.userIdentity.arn</same_field>
+    <description>AWS: pico de GetSecretValue pelo mesmo principal (coleta de credenciais)</description>
+    <mitre><id>T1552</id></mitre>
+  </rule>
+
+  <!-- ====== SSM (caminho pre-prod -> fireblocks/openvpn) ====== -->
+  <rule id="100540" level="8">
+    <if_group>amazon</if_group>
+    <field name="aws.eventName">SendCommand|StartSession</field>
+    <description>AWS: uso de SSM ($(aws.eventName)) por $(aws.userIdentity.arn) - checar alvo (role sensivel fireblocks/openvpn)</description>
+    <mitre><id>T1651</id></mitre>
+  </rule>
+
+  <!-- ====== Uso de ROOT ====== -->
+  <rule id="100550" level="12">
+    <if_group>amazon</if_group>
+    <field name="aws.userIdentity.type">Root</field>
+    <description>AWS: uso da conta ROOT ($(aws.eventName))</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <!-- ====== Login de console sem MFA ====== -->
+  <rule id="100560" level="10">
+    <if_group>amazon</if_group>
+    <field name="aws.eventName">ConsoleLogin</field>
+    <field name="aws.additionalEventData.MFAUsed">No</field>
+    <description>AWS: login de console SEM MFA ($(aws.userIdentity.arn))</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <!-- ====== Desligar auditoria/deteccao ====== -->
+  <rule id="100570" level="13">
+    <if_group>amazon</if_group>
+    <field name="aws.eventName">StopLogging|DeleteTrail|DeleteDetector|UpdateTrail|DisableSecurityHub</field>
+    <description>AWS: tentativa de desligar auditoria/deteccao ($(aws.eventName)) por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1562</id></mitre>
+  </rule>
+
+  <!-- ====== Tentativa de assumir role NEGADA (privesc) ====== -->
+  <rule id="100502" level="8">
+    <if_group>amazon</if_group>
+    <field name="aws.eventName">AssumeRole</field>
+    <field name="aws.errorCode">AccessDenied|Client.AccessDenied</field>
+    <description>AWS: tentativa de assumir role NEGADA (possivel privesc) por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1548</id></mitre>
+  </rule>
+
+  <!-- ====== Modificacao de IAM (persistencia/privesc) ====== -->
+  <rule id="100580" level="10">
+    <if_group>amazon</if_group>
+    <field name="aws.eventSource">iam.amazonaws.com</field>
+    <field name="aws.eventName">CreateAccessKey|CreateUser|CreateRole|CreateLoginProfile|UpdateLoginProfile|AttachUserPolicy|AttachRolePolicy|AttachGroupPolicy|PutUserPolicy|PutRolePolicy|UpdateAssumeRolePolicy|AddUserToGroup</field>
+    <description>AWS: modificacao de IAM ($(aws.eventName)) por $(aws.userIdentity.arn) - persistencia/privesc</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+</group>

@@ -1,0 +1,96 @@
+<!--
+  Regras da app dex-hml (PRODUCAO), a partir de logs do App Runner via Firehose -> S3 -> conversor JSONL.
+  Campos do JSON: app, level, msg, path, query, ip, xff, status, method, ua, country, asn, rt_ms.
+  IDs 100620-100640.
+-->
+<group name="dex_app,web,">
+
+  <rule id="100620" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="app">dex-hml</field>
+    <description>App dex-hml: evento de requisicao/aplicacao</description>
+  </rule>
+
+  <rule id="100621" level="5">
+    <if_sid>100620</if_sid>
+    <field name="http_status" type="pcre2">^401$|^403$</field>
+    <description>App dex-hml: $(method) $(path) negado ($(http_status)) de $(ip)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+  <rule id="100622" level="10" frequency="60" timeframe="3600">
+    <if_matched_sid>100621</if_matched_sid>
+    <same_field>ip</same_field>
+    <description>App dex-hml: 60+ respostas 401/403 do mesmo IP em 1h (forca bruta/credencial)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="100623" level="0">
+    <if_sid>100620</if_sid>
+    <field name="http_status" type="pcre2">^404$</field>
+    <description>App dex-hml: 404 em $(path) de $(ip)</description>
+  </rule>
+  <rule id="100624" level="8" frequency="25" timeframe="300">
+    <if_matched_sid>100623</if_matched_sid>
+    <same_field>ip</same_field>
+    <description>App dex-hml: varredura de rotas (25+ 404 do mesmo IP em 5 min)</description>
+    <mitre><id>T1595</id></mitre>
+  </rule>
+
+  <rule id="100625" level="8">
+    <if_sid>100620</if_sid>
+    <field name="query" type="pcre2">userId|ownerId|accountCode|subUserId|participantId|targetUserId</field>
+    <description>App dex-hml: parametro de dono na query ($(path)) de $(ip) - possivel IDOR</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+  <rule id="100626" level="12" frequency="3" timeframe="600">
+    <if_matched_sid>100625</if_matched_sid>
+    <same_field>ip</same_field>
+    <description>App dex-hml: IDOR provavel - repetidas consultas com dono na query do mesmo IP</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+
+  <rule id="100627" level="8">
+    <if_sid>100620</if_sid>
+    <field name="path" type="pcre2">^/v1/webhooks/|^/webhooks/</field>
+    <field name="http_status" type="pcre2">^4[0-9][0-9]$|^5[0-9][0-9]$</field>
+    <description>App dex-hml: webhook recebido com erro ($(http_status)) em $(path) de $(ip) - possivel webhook forjado</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+
+  <rule id="100629" level="12">
+    <if_sid>100620</if_sid>
+    <field name="msg" type="pcre2">AUDIT_WRITE_FAILURE|INACTIVE_ACCOUNT_MOVEMENT|EXCHANGE_LINK_STUCK|CRITICAL ALERT|Assinatura HMAC|cross-participant session|swap-withdraw</field>
+    <description>App dex-hml: marcador critico na aplicacao: $(msg)</description>
+  </rule>
+
+  <rule id="100630" level="5">
+    <if_sid>100620</if_sid>
+    <field name="log_level" type="pcre2">^ERROR$</field>
+    <description>App dex-hml: erro de aplicacao: $(msg)</description>
+  </rule>
+
+  <rule id="100631" level="3">
+    <if_sid>100620</if_sid>
+    <field name="user_id" type="pcre2">^[0-9a-f-]{36}$</field>
+    <description>App dex-hml: usuario $(user_id) em $(path) de $(ip) (HTTP $(http_status))</description>
+  </rule>
+  <rule id="100633" level="6">
+    <if_sid>100620</if_sid>
+    <field name="referer" type="pcre2">localhost|127\.0\.0\.1</field>
+    <description>App dex-hml: requisicao de ambiente LOCAL (referer $(referer)) em $(path) de $(ip)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+  <rule id="100634" level="4">
+    <if_sid>100620</if_sid>
+    <field name="path" type="pcre2">^/(v1/)?webhooks/</field>
+    <field name="method">POST</field>
+    <description>App dex-hml: webhook POST em $(path) (HTTP $(http_status)) de $(ip)</description>
+  </rule>
+  <rule id="100628" level="10">
+    <if_sid>100620</if_sid>
+    <field name="path" type="pcre2">^/admin(/|$)</field>
+    <field name="http_status" type="pcre2">^2\d\d$</field>
+    <description>Rota administrativa respondeu 2xx: $(path) (HTTP $(http_status))</description>
+    <group>app,app_admin,</group>
+  </rule>
+</group>

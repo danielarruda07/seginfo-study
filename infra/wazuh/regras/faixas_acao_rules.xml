@@ -1,0 +1,42 @@
+<!-- Faixas de acao por IP (Cognito tenant). A contagem e feita no coletor cognito_faixas.py (deterministica);
+     aqui so se compara campos. IDs 100891-100895. -->
+<group name="cognito_faixas,">
+  <rule id="100891" level="8">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">cognito_faixas</field>
+    <field name="dex_monitor.check">faixa_ip</field>
+    <field name="sinal">falhas</field>
+    <field name="faixa">alerta</field>
+    <description>Cognito tenant: $(falhas) falhas de login em 5 min do IP $(ip) (faixa de alerta, limite $(limite))</description>
+  </rule>
+  <rule id="100892" level="10">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">cognito_faixas</field>
+    <field name="dex_monitor.check">faixa_ip</field>
+    <field name="sinal">falhas</field>
+    <field name="faixa">bloqueio</field>
+    <description>Cognito tenant: $(falhas) falhas de login em 5 min do IP $(ip) (faixa de bloqueio, limite $(limite))</description>
+  </rule>
+  <rule id="100893" level="8">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">cognito_faixas</field>
+    <field name="dex_monitor.check">faixa_ip</field>
+    <field name="sinal">usuarios</field>
+    <field name="faixa">alerta</field>
+    <description>Cognito tenant: falhas em $(usuarios) usuarios diferentes em 5 min do IP $(ip) (faixa de alerta, limite $(limite))</description>
+  </rule>
+  <rule id="100894" level="10">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">cognito_faixas</field>
+    <field name="dex_monitor.check">faixa_ip</field>
+    <field name="sinal">usuarios</field>
+    <field name="faixa">bloqueio</field>
+    <description>Cognito tenant: falhas em $(usuarios) usuarios diferentes em 5 min do IP $(ip) (faixa de bloqueio, limite $(limite))</description>
+  </rule>
+  <rule id="100895" level="12">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">cognito_faixas</field>
+    <field name="dex_monitor.check">spray_sucesso</field>
+    <description>Cognito tenant: login APROVADO de IP que fez 10+ falhas em 5 min ($(ip), $(falhas_2h) falhas em 2 h) - possivel spray com sucesso, decisao humana</description>
+  </rule>
+</group>

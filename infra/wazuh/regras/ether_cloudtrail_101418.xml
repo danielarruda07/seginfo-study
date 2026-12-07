@@ -1,0 +1,3 @@
+<group name="ether,cloudtrail,">
+<rule id="101418" level="12"><if_sid>80200</if_sid><field name="aws.eventName">^GetSecretValue$</field><field name="aws.userIdentity.type">IAMUser|Root</field><description>CryptoBrokers: segredo lido por usuario IAM ou root, fora do papel de execucao</description><mitre><id>T1552.005</id></mitre><group>ether,cryptobrokers,fase2,segredos,</group></rule>
+</group>

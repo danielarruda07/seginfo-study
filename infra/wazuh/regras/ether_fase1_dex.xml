@@ -1,0 +1,77 @@
+<!--
+  Pacote Ether, fase 1. Chave de origem = data.ip (ultimo salto do xff, igual a data.ip em 200 de 200 linhas).
+  Nao usar o xff inteiro como chave: a cadeia varia e quebra a correlacao.
+  Pais: dex-hml = 100620; backend-http = 100780.
+-->
+<group name="ether,dex,fase1,">
+
+  <!-- bases DEX -->
+  <rule id="101190" level="0">
+    <if_sid>100620</if_sid>
+    <field name="path" type="pcre2">^/(v1/)?(ledger/dict/|transfers/pending/)</field>
+    <field name="http_status" type="pcre2">^(200|404)$</field>
+    <description>Ether DEX: consulta publica (telefone ou transferencia pendente)</description>
+  </rule>
+  <rule id="101191" level="0">
+    <if_sid>100620</if_sid>
+    <field name="path" type="pcre2">^/(v1/)?webhooks/</field>
+    <field name="http_status" type="pcre2">^40[13]$</field>
+    <description>Ether DEX: falha de autenticacao em webhook</description>
+  </rule>
+  <rule id="101192" level="0">
+    <if_sid>100620</if_sid>
+    <field name="path" type="pcre2">^/(v1/)?webhooks/</field>
+    <field name="http_status" type="pcre2">^2\d\d$</field>
+    <description>Ether DEX: sucesso em webhook</description>
+  </rule>
+  <rule id="101193" level="0">
+    <if_sid>100620</if_sid>
+    <field name="path" type="pcre2">^/(v1/)?webhooks/pix</field>
+    <field name="http_status" type="pcre2">^401$</field>
+    <description>Ether DEX: 401 em webhook PIX</description>
+  </rule>
+
+  <rule id="101101" level="13">
+    <if_sid>100620</if_sid>
+    <field name="method">^POST$</field>
+    <field name="path" type="pcre2">^/(v1/)?ledger/crypto/(deposit|withdraw/confirm|withdraw/fail)</field>
+    <field name="http_status" type="pcre2">^2\d\d$</field>
+    <description>Ether DEX: rota cripto manual chamada com sucesso ($(path), origem $(ip))</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <rule id="101104" level="11" frequency="5" timeframe="300">
+    <if_matched_sid>101193</if_matched_sid>
+    <same_field>ip</same_field>
+    <description>Ether DEX: tentativas de segredo no webhook PIX da mesma origem ($(ip))</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="101106" level="10" frequency="10" timeframe="60">
+    <if_matched_sid>101190</if_matched_sid>
+    <same_field>ip</same_field>
+    <description>Ether DEX: enumeracao em consultas publicas da mesma origem ($(ip))</description>
+    <mitre><id>T1087</id></mitre>
+  </rule>
+
+  <rule id="101120" level="14" frequency="3" timeframe="600">
+    <if_sid>101192</if_sid>
+    <if_matched_sid>101191</if_matched_sid>
+    <same_field>ip</same_field>
+    <description>Ether DEX: sucesso em webhook apos falhas da mesma origem ($(ip)) - possivel segredo obtido</description>
+    <mitre><id>T1110</id><id>T1190</id></mitre>
+  </rule>
+
+  <!-- backend v2 (base 101290 na faixa 1012xx) -->
+  <rule id="101290" level="0">
+    <if_sid>100780</if_sid>
+    <field name="http_status" type="pcre2">^500$</field>
+    <description>Ether Private Bank: erro 500 no backend v2</description>
+  </rule>
+  <rule id="101216" level="9" frequency="20" timeframe="60">
+    <if_matched_sid>101290</if_matched_sid>
+    <same_field>ip</same_field>
+    <description>Ether Private Bank: rajada de erros 500 da mesma origem ($(ip))</description>
+  </rule>
+
+</group>

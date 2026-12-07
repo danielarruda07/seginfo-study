@@ -1,0 +1,25 @@
+<!-- Filas SQS e servicos ECS. IDs 100790-100799. -->
+<group name="aws,saude,">
+  <rule id="100790" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="app">aws-metricas</field>
+    <description>Saude AWS: $(tipo) $(recurso) registrado</description>
+  </rule>
+  <rule id="100791" level="7">
+    <if_sid>100790</if_sid>
+    <field name="e_dlq">true</field>
+    <field name="mensagens" type="pcre2">^[1-9]</field>
+    <description>DLQ COM MENSAGENS: $(recurso) tem $(mensagens) evento(s) sem tratamento</description>
+  </rule>
+  <rule id="100792" level="5">
+    <if_sid>100790</if_sid>
+    <field name="tipo">fila</field>
+    <field name="mensagens" type="pcre2">^[5-9]\d\d|^\d{4,}</field>
+    <description>Backlog de fila: $(recurso) com $(mensagens) mensagens aguardando</description>
+  </rule>
+  <rule id="100793" level="7">
+    <if_sid>100790</if_sid>
+    <field name="tipo">servico-ecs</field>
+    <description>ECS: servico $(recurso) do cluster $(cluster) com $(rodando) de $(desejado) tarefas rodando</description>
+  </rule>
+</group>

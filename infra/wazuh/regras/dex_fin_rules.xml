@@ -1,0 +1,8 @@
+<!-- DEX financeiro: cada transacao das secoes do dex_monitor (dex.kind=tx). IDs 100680-100689. Nivel 3 para indexar. -->
+<group name="dex,financeiro,">
+  <rule id="100684" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="dex.kind">tx</field>
+    <description>DEX financeiro: $(dex.section) - usuario $(dex.user_id) - valor $(dex.amount) $(dex.status)</description>
+  </rule>
+</group>

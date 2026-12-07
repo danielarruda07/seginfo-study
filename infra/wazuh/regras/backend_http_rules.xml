@@ -1,0 +1,13 @@
+<!-- ether-backend-v2 HTTP 4xx/5xx. IDs 100780-100789. -->
+<group name="web,http,">
+  <rule id="100780" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="app">backend-http</field>
+    <description>HTTP $(http_status) em $(metodo) $(rota) de $(ip)</description>
+  </rule>
+  <rule id="100781" level="7">
+    <if_sid>100780</if_sid>
+    <field name="http_status" type="pcre2">^5\d\d$</field>
+    <description>HTTP 5xx no backend: $(http_status) em $(metodo) $(rota) de $(ip)</description>
+  </rule>
+</group>

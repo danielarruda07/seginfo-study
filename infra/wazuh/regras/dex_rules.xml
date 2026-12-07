@@ -1,0 +1,55 @@
+<!--
+  Regras para os alertas de aplicação/transação do dex_monitor.py (via JSONL).
+  Campos sob dex.* (localfile json em /var/ossec/logs/dex-alerts.json). IDs 100600-100619.
+-->
+<group name="dex,aplicacao,ether,">
+
+  <rule id="100600" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="dex.code" type="pcre2">.+</field>
+    <description>DEX monitor: evento base</description>
+  </rule>
+
+  <!-- por severidade -->
+  <rule id="100601" level="4">
+    <if_sid>100600</if_sid>
+    <field name="dex.severity">low</field>
+    <description>DEX [low] $(dex.code): $(dex.msg)</description>
+  </rule>
+  <rule id="100602" level="8">
+    <if_sid>100600</if_sid>
+    <field name="dex.severity">medium</field>
+    <description>DEX [medium] $(dex.code): $(dex.msg)</description>
+  </rule>
+  <rule id="100603" level="12">
+    <if_sid>100600</if_sid>
+    <field name="dex.severity">high</field>
+    <description>DEX [high] $(dex.code): $(dex.msg)</description>
+  </rule>
+  <rule id="100604" level="14">
+    <if_sid>100600</if_sid>
+    <field name="dex.severity">critical</field>
+    <description>DEX [critical] $(dex.code): $(dex.msg)</description>
+  </rule>
+
+  <!-- destaques por tipo (sobrepoem a severidade com contexto) -->
+  <rule id="100610" level="13">
+    <if_sid>100600</if_sid>
+    <field name="dex.code" type="pcre2">(?i)PIX_CASHOUT|CRYPTO_WITHDRAW|PIX_PASS_THROUGH|CRYPTO_SHARED_DEST</field>
+    <description>DEX financeiro: $(dex.code) - $(dex.msg)</description>
+    <group>financeiro,fraude,</group>
+  </rule>
+  <rule id="100611" level="12">
+    <if_sid>100600</if_sid>
+    <field name="dex.code" type="pcre2">(?i)IDOR|SENSITIVE</field>
+    <description>DEX app: possivel IDOR/acesso sensivel - $(dex.msg)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+  <rule id="100612" level="12">
+    <if_sid>100600</if_sid>
+    <field name="dex.code" type="pcre2">(?i)WEBHOOK|SSRF|MARKER</field>
+    <description>DEX app: host suspeito / SSRF-exfil - $(dex.msg)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+
+</group>

@@ -1,0 +1,15 @@
+<!-- Cognito: TODO evento indexado (nivel 3) + rajadas com limite baixo. IDs 100670-100679. Base 80200 (CloudTrail). -->
+<group name="cognito,aws,">
+  <rule id="100670" level="3">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <description>Cognito: $(aws.eventName) de $(aws.sourceIPAddress) por $(aws.userIdentity.arn) ($(aws.userAgent))</description>
+  </rule>
+  <rule id="100672" level="10">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <field name="aws.eventName">ConfirmSignUp</field>
+    <description>Cognito: CONFIRMACAO de conta de origem $(aws.sourceIPAddress) (anonimo: $(aws.userIdentity.arn))</description>
+    <mitre><id>T1136</id></mitre>
+  </rule>
+</group>

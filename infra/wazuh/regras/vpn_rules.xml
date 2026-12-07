@@ -1,0 +1,8 @@
+<!-- VPN (OpenVPN): sessoes e volumes. Sem dados de navegacao. IDs 100750-100759. -->
+<group name="vpn,">
+  <rule id="100750" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="app">vpn</field>
+    <description>VPN: $(evento) - usuario $(usuario) de $(ip_real) (virtual $(ip_virtual))</description>
+  </rule>
+</group>

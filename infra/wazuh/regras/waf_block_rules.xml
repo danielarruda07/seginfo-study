@@ -1,0 +1,27 @@
+<!-- Decisoes do waf-block-ip (simulacao ou real). IDs 100890, 100896-100898. -->
+<group name="waf_block,">
+  <rule id="100890" level="7">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">waf_block_ip</field>
+    <field name="decisao" type="pcre2">^(bloquearia|bloqueado)$</field>
+    <description>WAF ($(modo)): $(decisao) o IP $(ip) pela regra $(regra), por $(ttl_h) h</description>
+  </rule>
+  <rule id="100896" level="9">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">waf_block_ip</field>
+    <field name="decisao">aprovacao_humana</field>
+    <description>WAF: decisao HUMANA necessaria para o IP $(ip) - $(motivo) (regra $(regra))</description>
+  </rule>
+  <rule id="100897" level="10">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">waf_block_ip</field>
+    <field name="decisao">falha_ao_bloquear</field>
+    <description>WAF: FALHA ao bloquear o IP $(ip) - $(motivo)</description>
+  </rule>
+  <rule id="100898" level="4">
+    <if_sid>100870</if_sid>
+    <field name="dex_monitor.module">waf_block_ip</field>
+    <field name="decisao" type="pcre2">^(ignorado|ignorado_lista|ja_bloqueado|desbloquearia|desbloqueado)$</field>
+    <description>WAF: $(decisao) para o IP $(ip) - $(motivo)</description>
+  </rule>
+</group>

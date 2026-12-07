@@ -1,0 +1,8 @@
+<!-- WAF (AWS WAFv2). Metricas por ACL (app=waf). IDs 100700-100720. Regras de eventos entram quando o log do WAF estiver ativo. -->
+<group name="waf,web,">
+  <rule id="100700" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="app">waf</field>
+    <description>WAF: metrica $(metrica) da ACL $(acl) = $(valor) ($(ts))</description>
+  </rule>
+</group>

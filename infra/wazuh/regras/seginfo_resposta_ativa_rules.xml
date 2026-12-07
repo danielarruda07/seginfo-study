@@ -1,0 +1,9 @@
+<!-- Resposta ativa (proposta): so a regra que le de volta o que o seginfo-propor.py gravou. IDs 100800-100819. -->
+<group name="seginfo,resposta_ativa,">
+  <rule id="100800" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="seginfo_resposta.estado">^proposta$</field>
+    <description>Resposta ativa: $(seginfo_resposta.acao) proposta para $(seginfo_resposta.ip) (regra $(seginfo_resposta.regra_id))</description>
+    <group>resposta_proposta,</group>
+  </rule>
+</group>

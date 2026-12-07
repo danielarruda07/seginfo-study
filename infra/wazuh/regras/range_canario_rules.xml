@@ -1,0 +1,25 @@
+<!-- Canarios do range (nomes reais: arquivo e conta isca). Nao publicar no repositorio. -->
+<group name="range,windows,honeytoken,">
+  <rule id="100270" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">^4663$</field>
+    <field name="win.eventdata.objectName" type="pcre2">(?i)Backup-Financeiro</field>
+    <description>Canario: arquivo isca acessado por $(win.eventdata.subjectUserName) em $(win.eventdata.objectName)</description>
+    <mitre><id>T1552.001</id></mitre>
+    <group>honeytoken,</group>
+  </rule>
+  <rule id="100271" level="14">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^svc-backup$</field>
+    <description>Canario: conta isca svc-backup LOGOU com sucesso a partir de $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1078</id></mitre>
+    <group>honeytoken,authentication_success,</group>
+  </rule>
+  <rule id="100272" level="12">
+    <if_sid>60122</if_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^svc-backup$</field>
+    <description>Canario: tentativa contra a conta isca svc-backup a partir de $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1110.001</id></mitre>
+    <group>honeytoken,authentication_failed,</group>
+  </rule>
+</group>

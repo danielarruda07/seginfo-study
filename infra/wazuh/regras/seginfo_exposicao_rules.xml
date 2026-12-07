@@ -1,0 +1,25 @@
+<!-- SegInfo "Minha exposicao": nivel pela severidade da mudanca. 2026-11-15. IDs 100300-100303. -->
+<group name="seginfo,exposicao,">
+  <rule id="100300" level="0">
+    <decoded_as>seginfo-exposicao</decoded_as>
+    <description>SegInfo exposicao: mudanca registrada</description>
+  </rule>
+
+  <rule id="100301" level="10">
+    <if_sid>100300</if_sid>
+    <field name="severidade">^alta$</field>
+    <description>SegInfo exposicao (alta) $(tipo) em $(alvo): $(texto)</description>
+  </rule>
+
+  <rule id="100302" level="7">
+    <if_sid>100300</if_sid>
+    <field name="severidade">^media$</field>
+    <description>SegInfo exposicao (media) $(tipo) em $(alvo): $(texto)</description>
+  </rule>
+
+  <rule id="100303" level="3">
+    <if_sid>100300</if_sid>
+    <field name="severidade">^info$</field>
+    <description>SegInfo exposicao (info) $(tipo) em $(alvo): $(texto)</description>
+  </rule>
+</group>

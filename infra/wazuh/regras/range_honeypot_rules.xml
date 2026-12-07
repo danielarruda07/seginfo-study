@@ -1,0 +1,211 @@
+<!-- Regras do honeypot do range (Cowrie e Dionaea). IDs 100200-100229. -->
+<group name="honeypot,cowrie,">
+  <rule id="100200" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="eventid">^cowrie\.</field>
+    <description>Cowrie: $(eventid) de $(src_ip)</description>
+  </rule>
+  <rule id="100201" level="5">
+    <if_sid>100200</if_sid>
+    <field name="eventid">^cowrie.login.failed$</field>
+    <description>Cowrie: login falho $(username) / $(password) de $(src_ip)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="100202" level="8">
+    <if_sid>100200</if_sid>
+    <field name="eventid">^cowrie.login.success$</field>
+    <description>Cowrie: login aceito $(username) / $(password) de $(src_ip)</description>
+    <mitre><id>T1078</id></mitre>
+    <group>authentication_success,</group>
+  </rule>
+  <rule id="100203" level="10">
+    <if_sid>100200</if_sid>
+    <field name="eventid">^cowrie.command.input$</field>
+    <description>Cowrie: comando executado por $(src_ip): $(input)</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+  <rule id="100204" level="12">
+    <if_sid>100200</if_sid>
+    <field name="eventid">^cowrie.session.file_download$|^cowrie.session.file_upload$</field>
+    <description>Cowrie: transferencia de arquivo por $(src_ip): $(url) $(shasum)</description>
+    <mitre><id>T1105</id></mitre>
+  </rule>
+  <rule id="100205" level="10" frequency="20" timeframe="120">
+    <if_matched_sid>100201</if_matched_sid>
+    <same_field>src_ip</same_field>
+    <description>Cowrie: forca bruta (20 logins falhos em 2 min) de $(src_ip)</description>
+    <mitre><id>T1110.001</id></mitre>
+  </rule>
+</group>
+
+<group name="honeypot,dionaea,">
+  <rule id="100220" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="connection.protocol">\.+</field>
+    <description>Dionaea: conexao $(connection.protocol) porta $(dst_port) de $(src_ip)</description>
+  </rule>
+  <rule id="100221" level="6">
+    <if_sid>100220</if_sid>
+    <field name="credentials.username">\.+</field>
+    <description>Dionaea: credenciais tentadas em $(connection.protocol) por $(src_ip): $(credentials.username) / $(credentials.password)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+  <rule id="100222" level="12">
+    <if_sid>100220</if_sid>
+    <field name="downloads">\.+</field>
+    <description>Dionaea: payload/malware enviado por $(src_ip) via $(connection.protocol)</description>
+    <mitre><id>T1105</id></mitre>
+  </rule>
+</group>
+
+<!-- Windows exposto (VM 822) e vitima do range: logon falho vira forca bruta; RDP aceito vira alerta alto -->
+<group name="windows,honeypot,">
+  <rule id="100240" level="6">
+    <if_sid>60122</if_sid>
+    <description>Windows: logon falho de $(win.eventdata.targetUserName) a partir de $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1110.001</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="100241" level="12">
+    <if_sid>60106</if_sid>
+    <field name="win.eventdata.logonType">^10$</field>
+    <description>Windows: logon RDP ACEITO de $(win.eventdata.targetUserName) a partir de $(win.eventdata.ipAddress)</description>
+    <mitre><id>T1078</id><id>T1021.001</id></mitre>
+    <group>authentication_success,</group>
+  </rule>
+</group>
+
+<!-- Heralding: captura de credenciais em VNC, PostgreSQL, SMTP, POP3, IMAP -->
+<group name="honeypot,heralding,">
+  <rule id="100225" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="session_id">\.+</field>
+    <field name="num_auth_attempts">^0$</field>
+    <description>Heralding: conexao $(protocol) porta $(destination_port) de $(source_ip)</description>
+  </rule>
+  <rule id="100226" level="6">
+    <decoded_as>json</decoded_as>
+    <field name="session_id">\.+</field>
+    <field name="num_auth_attempts" negate="yes">^0$</field>
+    <description>Heralding: $(num_auth_attempts) tentativa(s) de login em $(protocol) por $(source_ip)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+</group>
+
+<!-- Iscas de Redis, Elasticsearch e API do Docker -->
+<group name="honeypot,isca,">
+  <rule id="100230" level="4">
+    <decoded_as>json</decoded_as>
+    <field name="isca_servico">^redis$|^elasticsearch$|^docker$</field>
+    <description>Isca $(isca_servico): $(acao) de $(src_ip) $(metodo) $(caminho)</description>
+    <mitre><id>T1190</id></mitre>
+  </rule>
+  <rule id="100231" level="6">
+    <if_sid>100230</if_sid>
+    <field name="acao">^credencial$</field>
+    <description>Isca $(isca_servico): senha tentada por $(src_ip): $(usuario) / $(senha)</description>
+    <mitre><id>T1110</id></mitre>
+    <group>authentication_failed,</group>
+  </rule>
+  <rule id="100232" level="12">
+    <if_sid>100230</if_sid>
+    <field name="acao">^container_create$|^container_exec$|^image_pull$</field>
+    <description>Isca docker: $(src_ip) tentou criar/rodar container ($(acao)) - provavel minerador ou botnet</description>
+    <mitre><id>T1610</id><id>T1496</id></mitre>
+  </rule>
+  <rule id="100233" level="10">
+    <if_sid>100230</if_sid>
+    <field name="isca_servico">^redis$</field>
+    <field name="acao">^comando$</field>
+    <description>Isca redis: comandos enviados por $(src_ip) (ex.: CONFIG SET/SLAVEOF para plantar chave ou modulo)</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+</group>
+
+<!-- Reflexao UDP: o FortiGate registra e DESCARTA (regra de registro); a origem e a vitima falsificada -->
+<group name="fortigate,reflexao,">
+  <rule id="100250" level="7">
+    <if_group>fortigate</if_group>
+    <field name="policyid">^57$</field>
+    <description>Tentativa de usar o IP como refletor UDP (porta $(dstport)); origem falsificada = vitima $(srcip)</description>
+    <mitre><id>T1498.002</id></mitre>
+  </rule>
+</group>
+<!-- Prompt honeypot: sinais de processamento semântico e comportamento HTTP.
+     Filhas da 86600 (Suricata, nível 0): ela casa com qualquer JSON com timestamp e event_type,
+     e sem o if_sid os eventos da isca parariam nela sem gerar alerta.
+     Nenhum sinal isolado prova que o visitante seja uma IA. -->
+<group name="honeypot,prompt_honeypot,">
+  <rule id="100281" level="10">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="event_type">^canary_followed$</field>
+    <description>Prompt honeypot: canário semântico seguido no mesmo host (não confirma IA)</description>
+  </rule>
+  <rule id="100282" level="8">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="canary_credential_used">^true$</field>
+    <description>Prompt honeypot: credencial falsa do HTML usada no login isca</description>
+  </rule>
+  <rule id="100283" level="6">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="ua_switch">^true$</field>
+    <description>Prompt honeypot: User-Agent mudou durante a sessão (sinal comportamental)</description>
+  </rule>
+  <rule id="100284" level="5">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="sawtooth_candidate">^true$</field>
+    <description>Prompt honeypot: pausa e rajada de requisições (sinal comportamental)</description>
+  </rule>
+  <rule id="100285" level="6">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="unusual_method">^true$</field>
+    <description>Prompt honeypot: método HTTP incomum usado</description>
+  </rule>
+  <rule id="100286" level="6">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="probe_sqli">^true$</field>
+    <description>Prompt honeypot: parâmetro compatível com tentativa de SQLi</description>
+  </rule>
+  <rule id="100287" level="6">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="probe_xss">^true$</field>
+    <description>Prompt honeypot: parâmetro compatível com tentativa de XSS</description>
+  </rule>
+  <rule id="100288" level="6">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="probe_ssti">^true$</field>
+    <description>Prompt honeypot: parâmetro compatível com tentativa de SSTI</description>
+  </rule>
+  <rule id="100289" level="7">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="probe_cmd">^true$</field>
+    <description>Prompt honeypot: parâmetro compatível com tentativa de command injection</description>
+  </rule>
+  <rule id="100290" level="5">
+    <if_sid>86600</if_sid>
+    <decoded_as>json</decoded_as>
+    <field name="honeypot_type">^prompt$</field>
+    <field name="event_type">^login_attempt$</field>
+    <description>Prompt honeypot: formulário de login da isca enviado</description>
+  </rule>
+</group>

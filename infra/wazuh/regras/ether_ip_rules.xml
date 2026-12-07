@@ -1,0 +1,22 @@
+<!-- AWS: origem externa desconhecida e rajada de privilegio. IDs 100690-100699. Base 80200 (CloudTrail), sem if_group amplo. -->
+<group name="aws,externo,">
+  <rule id="100690" level="10">
+    <if_sid>80200</if_sid>
+    <field name="aws.errorCode">AccessDenied</field>
+    <list field="aws.sourceIPAddress" lookup="not_match_key">etc/lists/ether-ips-conhecidos</list>
+    <description>AWS: acao NEGADA de origem externa desconhecida $(aws.sourceIPAddress) ($(aws.eventSource) $(aws.eventName))</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+  <rule id="100691" level="13" frequency="10" timeframe="600">
+    <if_matched_sid>100690</if_matched_sid>
+    <same_field>aws.sourceIPAddress</same_field>
+    <description>AWS: 10+ acoes negadas em 10 min de origem externa desconhecida $(aws.sourceIPAddress)</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+  <rule id="100503" level="13" frequency="6" timeframe="300">
+    <if_matched_sid>100502</if_matched_sid>
+    <same_field>aws.userIdentity.arn</same_field>
+    <description>AWS: rajada de AssumeRole NEGADO (6+ em 5 min) pelo mesmo principal $(aws.userIdentity.arn) - possivel privesc</description>
+    <mitre><id>T1548</id></mitre>
+  </rule>
+</group>

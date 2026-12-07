@@ -1,0 +1,13 @@
+<!-- CORPX (ether-backend-v2): falhas de integracao. IDs 100770-100779. -->
+<group name="corpx,">
+  <rule id="100770" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="app">backend-corpx</field>
+    <description>CORPX: $(msg)</description>
+  </rule>
+  <rule id="100771" level="6">
+    <if_sid>100770</if_sid>
+    <field name="msg" type="pcre2">status code 403|Non-retryable auth</field>
+    <description>CORPX: falha de autenticacao (403) na integracao - $(msg)</description>
+  </rule>
+</group>

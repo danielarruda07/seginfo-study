@@ -1,0 +1,18 @@
+<!-- Cognito tenant-auth-user-pool: risco de login (USER_AUTH_EVENTS). IDs 100760-100769. -->
+<group name="cognito,cognito_tenant,">
+  <rule id="100760" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="app">cognito-tenant</field>
+    <description>Cognito tenant: $(evento) $(resposta) - risco $(risco_decisao) - $(usuario_nome) de $(ip) ($(cidade)/$(pais))</description>
+  </rule>
+  <rule id="100761" level="7">
+    <if_sid>100760</if_sid>
+    <field name="risco_decisao" type="pcre2">BLOCK|ACCOUNT_TAKEOVER</field>
+    <description>Cognito tenant: login BLOQUEADO por risco - $(usuario_nome) de $(ip) ($(cidade)/$(pais)), dispositivo $(dispositivo)</description>
+  </rule>
+  <rule id="100762" level="10">
+    <if_sid>100760</if_sid>
+    <field name="credencial_comprometida">true</field>
+    <description>Cognito tenant: CREDENCIAL COMPROMETIDA detectada - $(usuario_nome) de $(ip)</description>
+  </rule>
+</group>

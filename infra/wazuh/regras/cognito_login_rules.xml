@@ -1,0 +1,29 @@
+<!-- Cognito: falhas de login (InitiateAuth / RespondToAuthChallenge). IDs 100680-100683. -->
+<group name="cognito,login,">
+  <rule id="100680" level="3">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <field name="aws.eventName" type="pcre2">^(InitiateAuth|RespondToAuthChallenge)$</field>
+    <field name="aws.errorCode" type="pcre2">^(NotAuthorizedException|UserNotFoundException|PasswordResetRequiredException)$</field>
+    <description>Cognito: falha de login ($(aws.errorCode)) de $(aws.sourceIPAddress)</description>
+  </rule>
+  <rule id="100681" level="10" frequency="30" timeframe="600">
+    <if_matched_sid>100680</if_matched_sid>
+    <same_field>aws.sourceIPAddress</same_field>
+    <description>Cognito: PASSWORD SPRAY - 30+ falhas de login em 10 min do mesmo IP $(aws.sourceIPAddress)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+  <rule id="100682" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="fonte">backfill-lookupevents</field>
+    <field name="aws.eventName" type="pcre2">^(InitiateAuth|RespondToAuthChallenge)$</field>
+    <field name="aws.errorCode" type="pcre2">^(NotAuthorizedException|UserNotFoundException|PasswordResetRequiredException)$</field>
+    <description>Cognito (historico): falha de login ($(aws.errorCode)) de $(aws.sourceIPAddress) em $(aws.eventTime)</description>
+  </rule>
+  <rule id="100683" level="10" frequency="30" timeframe="600">
+    <if_matched_sid>100682</if_matched_sid>
+    <same_field>aws.sourceIPAddress</same_field>
+    <description>Cognito (historico): PASSWORD SPRAY - 30+ falhas em 10 min do mesmo IP $(aws.sourceIPAddress)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+</group>

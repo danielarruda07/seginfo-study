@@ -1,0 +1,64 @@
+<!-- AWS: acoes sensiveis (IAM, destruicao, DNS, segredos, tentativas negadas). Base 80200 = CloudTrail. IDs 100710-100719. -->
+<group name="aws,acao_sensivel,">
+  <!-- escrita de identidade/permissao (IAM) -->
+  <rule id="100710" level="6">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">iam.amazonaws.com</field>
+    <field name="aws.eventName">CreateUser|CreateRole|CreateAccessKey|CreateLoginProfile|UpdateLoginProfile|PutUserPolicy|PutRolePolicy|AttachUserPolicy|AttachRolePolicy|UpdateAssumeRolePolicy</field>
+    <description>AWS IAM: $(aws.eventName) por $(aws.userIdentity.arn) de $(aws.sourceIPAddress)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+  <rule id="100711" level="12">
+    <if_sid>100710</if_sid>
+    <list field="aws.sourceIPAddress" lookup="not_match_key">etc/lists/ether-ips-conhecidos</list>
+    <description>AWS IAM: escrita de permissao ($(aws.eventName)) de origem DESCONHECIDA $(aws.sourceIPAddress) por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+  <!-- destruicao / desativacao de protecao -->
+  <rule id="100712" level="12">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventName">TerminateInstances|DeleteDBInstance|DeleteDBCluster|DeleteSecret|ScheduleKeyDeletion|DisableKey|DeleteFlowLogs|DeleteWebACL|DeleteLoggingConfiguration|DeleteDetector|DisableSecurityHub</field>
+    <description>AWS: acao DESTRUTIVA $(aws.eventName) por $(aws.userIdentity.arn) de $(aws.sourceIPAddress)</description>
+    <mitre><id>T1485</id></mitre>
+  </rule>
+  <!-- DNS -->
+  <rule id="100713" level="8">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventName">ChangeResourceRecordSets</field>
+    <description>AWS Route53: alteracao de DNS por $(aws.userIdentity.arn) de $(aws.sourceIPAddress)</description>
+    <mitre><id>T1584</id></mitre>
+  </rule>
+  <rule id="100714" level="12">
+    <if_sid>100713</if_sid>
+    <list field="aws.sourceIPAddress" lookup="not_match_key">etc/lists/ether-ips-conhecidos</list>
+    <description>AWS Route53: alteracao de DNS de origem DESCONHECIDA $(aws.sourceIPAddress) por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1584</id></mitre>
+  </rule>
+  <!-- leitura de segredos -->
+  <rule id="100715" level="4">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventName">GetSecretValue</field>
+    <description>AWS Secrets: leitura de segredo por $(aws.userIdentity.arn) de $(aws.sourceIPAddress)</description>
+    <mitre><id>T1552</id></mitre>
+  </rule>
+  <rule id="100716" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>100715</if_matched_sid>
+    <same_field>aws.userIdentity.arn</same_field>
+    <description>AWS Secrets: leitura EM MASSA de segredos (5+ em 2 min) pelo mesmo principal $(aws.userIdentity.arn)</description>
+    <mitre><id>T1552</id></mitre>
+  </rule>
+  <!-- tentativas de acao sensivel negadas -->
+  <rule id="100717" level="6">
+    <if_sid>80200</if_sid>
+    <field name="aws.errorCode">AccessDenied|UnauthorizedOperation|Client.OperationNotPermitted|Client.UnauthorizedOperation</field>
+    <field name="aws.eventName">CreateUser|CreateRole|CreateAccessKey|PutUserPolicy|PutRolePolicy|AttachUserPolicy|AttachRolePolicy|TerminateInstances|DeleteDBInstance|DeleteSecret|ChangeResourceRecordSets|PutBucketPolicy|PutBucketAcl|DeletePublicAccessBlock|StopLogging|DeleteTrail|UpdateTrail|DisableKey|ScheduleKeyDeletion</field>
+    <description>AWS: TENTATIVA NEGADA de acao sensivel $(aws.eventName) por $(aws.userIdentity.arn) de $(aws.sourceIPAddress)</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+  <rule id="100718" level="12" frequency="3" timeframe="600">
+    <if_matched_sid>100717</if_matched_sid>
+    <same_field>aws.userIdentity.arn</same_field>
+    <description>AWS: 3+ tentativas negadas de acoes sensiveis em 10 min pelo mesmo principal $(aws.userIdentity.arn) (escalada de privilegio?)</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+</group>

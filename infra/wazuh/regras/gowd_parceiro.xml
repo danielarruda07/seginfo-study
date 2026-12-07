@@ -1,0 +1,9 @@
+<!-- Gowd: webhook recebido pelo CORPX. Rotulagem apenas (nivel 3). O parceiro documenta HMAC-SHA256 em X-Signature-SHA256, mas o log nao registra o resultado da validacao. -->
+<group name="webhook_parceiro,gowd,">
+  <rule id="101291" level="3">
+    <if_sid>100770</if_sid>
+    <field name="msg" type="pcre2">webhooks/listener/gowd</field>
+    <description>Gowd: webhook recebido pelo CORPX ($(msg))</description>
+    <group>webhook_parceiro,gowd,</group>
+  </rule>
+</group>

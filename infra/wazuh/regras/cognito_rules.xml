@@ -1,0 +1,53 @@
+<group name="cognito,aws,">
+  <rule id="100640" level="4">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <field name="aws.eventName">SignUp</field>
+    <description>Cognito: cadastro (SignUp) de $(aws.sourceIPAddress)</description>
+    <mitre><id>T1136</id></mitre>
+  </rule>
+  <rule id="100643" level="4">
+    <if_sid>100640</if_sid>
+    <field name="aws.errorCode">UserLambdaValidationException|NotAuthorizedException|ForbiddenException|InvalidParameterException|InvalidPasswordException</field>
+    <description>Cognito: cadastro recusado ($(aws.errorCode)) de $(aws.sourceIPAddress)</description>
+  </rule>
+  <rule id="100650" level="4">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <field name="aws.eventName">ChangePassword</field>
+    <description>Cognito: troca de senha de $(aws.sourceIPAddress)</description>
+  </rule>
+  <rule id="100652" level="4">
+    <if_sid>100650</if_sid>
+    <field name="aws.errorCode">InvalidPasswordException</field>
+    <description>Cognito: senha atual invalida de $(aws.sourceIPAddress)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+  <rule id="100660" level="12">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <field name="aws.eventName">DeleteUserPoolClient|DeleteUserPool</field>
+    <description>Cognito: exclusao de $(aws.eventName) por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1485</id></mitre>
+  </rule>
+  <rule id="100662" level="10">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <field name="aws.eventName">UpdateUserPool</field>
+    <description>Cognito: configuracao do User Pool alterada por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+  <rule id="100664" level="8">
+    <if_sid>80200</if_sid>
+    <field name="aws.eventSource">cognito-idp.amazonaws.com</field>
+    <field name="aws.eventName">AdminCreateUser|AdminSetUserPassword|CreateUserPoolClient</field>
+    <description>Cognito: $(aws.eventName) por $(aws.userIdentity.arn)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+  <rule id="100671" level="9" frequency="5" timeframe="600">
+    <if_matched_sid>100640</if_matched_sid>
+    <same_field>aws.sourceIPAddress</same_field>
+    <description>Cognito: 5+ CADASTROS em 10 min do mesmo IP $(aws.sourceIPAddress) - possivel criacao de contas em massa</description>
+    <mitre><id>T1136</id></mitre>
+  </rule>
+</group>
