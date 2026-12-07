@@ -24,6 +24,7 @@ Configuracao por variaveis de ambiente (arquivo EnvironmentFile do systemd, modo
   APP_LOGS_REGRAS            faixas de regra aceitas (padrao 100300-100303,100500-100899)
   APP_LOGS_NIVEL_MIN         nivel minimo da regra para esses alertas (padrao 3)
   APP_LOGS_NIVEL_SEM_CAMPOS  nivel a partir do qual segue mesmo sem campos de log (padrao 8; ex.: Cognito tenant sem grupo)
+  APP_PRODUCAO               apps (ou trechos do log group) que SAO producao mesmo com nome tipo hml/dev, separados por virgula
   FLUSH_S                    intervalo de envio em segundos (padrao 10)
   DRY_RUN                    true: so imprime os eventos convertidos, nao envia
   DESDE_INICIO               true: na primeira execucao le o alerts.json do dia desde o inicio
@@ -68,6 +69,8 @@ CFG = {
     'geoip': env('GEOIP_CSV', '/var/lib/seginfo-forwarder/dbip-country-lite.csv.gz'),
 }
 IGNORAR = [ipaddress.ip_network(x.strip(), strict=False) for x in env('IGNORAR_IPS', '').split(',') if x.strip()]
+# Operadores conhecidos: os eventos seguem para o Radar, marcados em detalhes.operadorConhecido (nada e descartado)
+OPERADORES = {str(ipaddress.ip_address(x.strip())) for x in env('OPERADORES_CONHECIDOS', '').split(',') if x.strip()}
 LOTE = 500
 FILA_MAX = 20000
 
@@ -613,6 +616,17 @@ UUID_RE = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 NUM_RE = re.compile(r'(?<=/)\d{4,}(?=/|$)')
 EMAIL_RE = re.compile(r'[^\s/@]+@[^\s/@]+')
 CAMPOS_DE_APP = ('path', 'method', 'app', 'logGroup', 'log_group', 'eventName', 'eventSource', 'http_status', 'req_id')
+APP_PRODUCAO = [x.strip().lower() for x in env('APP_PRODUCAO', '').split(',') if x.strip()]
+
+
+def estagio_de(app, grupo_log):
+    """Producao, salvo nome com cara de ambiente de teste. APP_PRODUCAO vence o nome (ex.: app de producao chamado *-hml)."""
+    alvo = f"{app or ''} {grupo_log or ''}".lower()
+    if any(x in alvo for x in APP_PRODUCAO):
+        return 'producao'
+    return 'nao-producao' if NAO_PROD_RE.search(alvo) else 'producao'
+
+
 NAO_PROD_RE = re.compile(r'(^|[-_./])(hml|homolog|staging|stg|dev|qa|sandbox|test)([-_./]|$)', re.I)
 
 
@@ -694,7 +708,7 @@ def de_app_log(a, regra, d):
         'ua': clip(g('ua', 'user_agent', 'userAgent'), 160), 'asn': clip(g('asn'), 64), 'pais': g('country') if len(str(g('country') or '')) == 2 else None,
         'evento': clip(g('eventName'), 64), 'queryChaves': chaves_query(g('query', 'querystring')),
         'xffDiferente': bool(xff and ip and xff != ip) or None,
-        'estagio': 'nao-producao' if NAO_PROD_RE.search(f"{app or ''} {grupo_log or ''}") else 'producao',
+        'estagio': estagio_de(app, grupo_log),
     })
     if not isinstance(det.get('tempoMs'), (int, float)):
         det.pop('tempoMs', None)
@@ -765,6 +779,15 @@ def gravar_estado(st):
     os.replace(tmp, CFG['state'])
 
 
+def marcar_operadores(eventos):
+    """Marca, sem descartar, os eventos cuja origem esta em OPERADORES_CONHECIDOS."""
+    if not OPERADORES:
+        return
+    for e in eventos:
+        if e.get('ipOrigem') in OPERADORES:
+            e.setdefault('detalhes', {})['operadorConhecido'] = True
+
+
 def enviar(eventos):
     """Envia o lote; se a API recusar o formato (400), divide ao meio ate isolar o evento ruim.
 
@@ -772,6 +795,7 @@ def enviar(eventos):
     Devolve False em erro de rede/servidor, para o lote inteiro ser reenviado depois (a API
     deduplica o que ja tinha entrado).
     """
+    marcar_operadores(eventos)
     if CFG['dry']:
         for e in eventos:
             print(json.dumps(e, ensure_ascii=False))

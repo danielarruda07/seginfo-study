@@ -288,6 +288,30 @@ class IscaWebTest(unittest.TestCase):
         self.assertIsNone(fw.converter(self.alerta(regra, 'x', srcip='lixo')))
 
 
+class OperadorConhecidoTest(unittest.TestCase):
+    """Marca sem descartar: o evento segue, com detalhes.operadorConhecido."""
+    def setUp(self):
+        self.antes = fw.OPERADORES
+        fw.OPERADORES = {'203.0.113.7'}
+
+    def tearDown(self):
+        fw.OPERADORES = self.antes
+
+    def test_marca_e_mantem(self):
+        ev = [{'ipOrigem': '203.0.113.7', 'detalhes': {'x': 1}}, {'ipOrigem': '198.51.100.9', 'detalhes': {}}]
+        fw.marcar_operadores(ev)
+        self.assertEqual(len(ev), 2)
+        self.assertTrue(ev[0]['detalhes'].get('operadorConhecido'))
+        self.assertEqual(ev[0]['detalhes']['x'], 1)
+        self.assertNotIn('operadorConhecido', ev[1]['detalhes'])
+
+    def test_sem_lista_nao_mexe(self):
+        fw.OPERADORES = set()
+        ev = [{'ipOrigem': '203.0.113.7', 'detalhes': {}}]
+        fw.marcar_operadores(ev)
+        self.assertNotIn('operadorConhecido', ev[0]['detalhes'])
+
+
 if __name__ == '__main__':
     unittest.main()
 
